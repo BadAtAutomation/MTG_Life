@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>MTG Life</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #000; color: #fff;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+  button, select { font: inherit; color: #fff; background: #303030; border: 1px solid #888;
+    border-radius: 10px; cursor: pointer; touch-action: manipulation; }
+  #app { display: flex; flex-direction: column; height: 100%;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header { display: flex; gap: 8px; align-items: center; padding: 6px; }
+  header select { padding: 8px; }
+  #status { flex: 1; text-align: center; font-size: 14px; color: #ffd040; }
+  header button { padding: 8px 16px; }
+  #board { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 0 4px 4px; min-height: 0; }
+  .row { flex: 1; display: flex; gap: 4px; min-height: 0; }
+
+  .panel { flex: 1; min-width: 0; container-type: size; border-radius: 12px; overflow: hidden;
+    touch-action: none; cursor: pointer; }
+  .panel.flip { transform: rotate(180deg); }
+  .panel .inner { display: flex; flex-direction: column; height: 100%; background: var(--c); }
+  .panel.out .inner { background: #303030; }
+  .area { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .life { font-size: min(48cqh, 36cqw); font-weight: 700; line-height: 1; }
+  .sign { position: absolute; top: 50%; transform: translateY(-50%); font-size: min(22cqh, 14cqw); color: #ddd; }
+  .minus { left: 5%; } .plus { right: 5%; }
+  .outtag { position: absolute; bottom: 4px; width: 100%; text-align: center; color: #ff8080; font-size: 14px; font-weight: 700; }
+  .bar { height: max(48px, 22cqh); background: #181818; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; font-size: min(15px, 6.5cqw); white-space: nowrap; }
+  .chev { width: 14px; height: 14px; border-left: 2px solid #aaa; border-top: 2px solid #aaa;
+    transform: rotate(45deg); margin: 4px 0 -2px; }
+
+  .overlay { position: fixed; inset: 0; background: #000; display: none; flex-direction: column;
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); }
+  .overlay.show { display: flex; }
+  .overlay.flip { transform: rotate(180deg); }
+  .head { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 10px;
+    font-size: 22px; font-weight: 700; }
+  .head span { flex: 1; }
+  .head button { padding: 10px 20px; background: #000; font-size: 18px; }
+  #tiles { flex: 1; display: grid; gap: 6px; padding-top: 6px; min-height: 0; overflow: auto;
+    grid-template-columns: repeat(auto-fill, minmax(min(150px, 30vw), 1fr)); grid-auto-rows: minmax(92px, 1fr); }
+  .tile { background: #303030; border-radius: 10px; display: flex; flex-direction: column; position: relative; }
+  .tile .label { text-align: center; font-size: 14px; padding-top: 6px; pointer-events: none; }
+  .tile .value { text-align: center; font-size: 32px; font-weight: 700; flex: 1; display: flex;
+    align-items: center; justify-content: center; pointer-events: none; }
+  .tile .value.lethal { color: #ffd040; }
+  .tile .halves { position: absolute; inset: 0; display: flex; }
+  .tile .halves button { flex: 1; background: transparent; border: 0; font-size: 30px; display: flex;
+    align-items: flex-end; justify-content: center; padding-bottom: 4px; }
+  .tile .halves button:active { background: rgba(255,255,255,.15); }
+  .tile.confirm { background: #a02020; }
+
+  #menu { overflow: auto; }
+  .center { margin: auto; width: min(420px, 100%); display: flex; flex-direction: column; gap: 10px; text-align: center; }
+  .center button { padding: 14px; font-size: 18px; }
+  .counts { display: flex; gap: 8px; }
+  .counts button { flex: 1; font-size: 24px; font-weight: 700; padding: 18px 0; }
+  .armed { background: #a02020 !important; }
+  #round, #battery { font-size: 14px; white-space: nowrap; }
+  #battery.low { color: #ff6060; }
+  .panel.turn .inner { box-shadow: inset 0 0 0 6px #ffd040; }
+  .panel.turn .bar { background: #ffd040; color: #000; font-weight: 700; }
+  .panel.turn .chev { border-color: #604800; }
+  .panel.winner .inner { box-shadow: inset 0 0 0 6px #ffd040; }
+  .panel.over:not(.winner) .inner { background: #303030; }
+  .deckname { position: absolute; bottom: 22px; width: 100%; text-align: center; font-size: 14px; color: #eee;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; }
+  #banner { margin: 0 4px 4px; padding: 12px; background: #ffd040; color: #000; font-weight: 700; border: 0; display: none; }
+  #seatBar { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 6px; }
+  #seatBar button, #seatBar select, #seatBar input { padding: 10px; flex: 1; min-width: 120px; }
+  input, textarea { font: inherit; color: #fff; background: #181818; border: 1px solid #888; border-radius: 8px;
+    padding: 10px; width: 100%; -webkit-user-select: text; user-select: text; }
+  textarea { min-height: 160px; font-family: ui-monospace, Consolas, monospace; font-size: 14px; }
+  .page { overflow: auto; }
+  .sheet { width: min(640px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+  .sheet h2 { font-size: 20px; } .sheet h3 { font-size: 16px; margin-top: 10px; color: #ffd040; }
+  .sheet button { padding: 10px 14px; } .sheet select { padding: 10px; width: 100%; }
+  .row2 { display: flex; gap: 8px; align-items: center; } .row2 > .grow { flex: 1; min-width: 0; }
+  .card { background: #202020; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+  .muted { color: #aaa; font-size: 13px; } .good { color: #7fe08a; } .bad { color: #ff8080; }
+  .sheet a { color: #8cc4ff; word-break: break-all; }
+  .logline { display: flex; gap: 8px; font-size: 14px; border-bottom: 1px solid #222; padding: 4px 0; }
+  .logline .when { color: #999; width: 44px; flex: none; } .logline .what { flex: 1; } .logline .who { color: #999; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; } td, th { text-align: left; padding: 4px 6px 4px 0; }
+  .center select { padding: 12px; font-size: 18px; width: 100%; }
+  #toast { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #000;
+    border: 3px solid #ffd040; border-radius: 14px; padding: 20px 28px; font-size: 26px; font-weight: 700;
+    color: #ffd040; text-align: center; display: none; z-index: 5; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <select id="view" aria-label="View"></select>
+    <div id="round"></div>
+    <div id="status" role="status">Connecting&hellip;</div>
+    <div id="battery" title="Battery of the board you are connected to"></div>
+    <button id="menuBtn">Menu</button>
+  </header>
+  <button id="banner"></button>
+  <div id="board"></div>
+</div>
+
+<div id="details" class="overlay">
+  <div class="head" id="detailHead"><span id="detailTitle"></span><button id="done">Done</button></div>
+  <div id="seatBar">
+    <button id="turnBtn">Make it this player's turn</button>
+    <select id="deckSel" aria-label="Deck"></select>
+    <input id="nameBox" maxlength="11" placeholder="Player name (optional)" aria-label="Player name">
+  </div>
+  <div id="tiles"></div>
+</div>
+
+<div id="menu" class="overlay">
+  <div class="center">
+    <div id="gameButtons" class="center">
+      <button id="pickBtn">Who goes first?</button>
+      <button id="endBtn">End game: record the winner</button>
+      <button id="undoBtn">Undo last turn</button>
+      <button id="resetBtn" data-label="Reset game">Reset game</button>
+    </div>
+    <div>New game</div>
+    <select id="mode" aria-label="Game mode">
+      <option value="0">Commander (40 life)</option>
+      <option value="1">Standard (20 life)</option>
+      <option value="2">Brawl (25 or 30 life)</option>
+      <option value="3">Oathbreaker (20 life)</option>
+      <option value="4">Two-Headed Giant (30 life)</option>
+      <option value="solo">Solo tracker</option>
+    </select>
+    <select id="soloFormat" aria-label="Solo format">
+      <option value="0">Solo Commander</option>
+      <option value="1">Solo Standard</option>
+      <option value="2">Solo Brawl</option>
+      <option value="3">Solo Oathbreaker</option>
+    </select>
+    <div id="countTitle"></div>
+    <div class="counts" id="counts"></div>
+    <div class="counts">
+      <button data-page="log" style="font-size:16px">Log</button>
+      <button data-page="games" style="font-size:16px">Past games</button>
+      <button data-page="decks" style="font-size:16px">Decks</button>
+    </div>
+    <button id="rotateBtn"></button>
+    <button id="closeBtn">Close</button>
+  </div>
+</div>
+
+<div id="end" class="overlay"><div class="center" id="endList"></div></div>
+<div id="page" class="overlay page">
+  <div class="sheet">
+    <div class="row2"><h2 class="grow" id="pageTitle"></h2><button id="pageClose">Close</button></div>
+    <div id="pageBody" class="sheet"></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const COLORS = ['#8C2A2A', '#1F4E8C', '#1F6B3A', '#6A2F85', '#8A5A12', '#146C72'];
+const HOLD_MS = 600, SWIPE_PX = 40, DRIFT_PX = 20;
+const $ = id => document.getElementById(id);
+
+// Settings kept on this phone or tablet. Storage may be blocked.
+const prefs = {
+  get(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch (e) { return fallback; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
+};
+
+let state = null;
+let shownJson = '';
+let view = prefs.get('view', 'table');   // 'table' or a player index
+let rotateTop = prefs.get('rotate', '1') === '1';
+let selected = null;                      // player on the details screen
+let selectedFlip = false;
+let confirmPartner = false;
+let armed = null;                         // button waiting for a second tap
+let layoutKey = '';
+let panels = [];
+let seenPick = null;
+let toastTimer = 0;
+
+// ---------------------------------------------------------------- network
+// Requests run one at a time and in order. Failed changes are not re-sent,
+// because the board may already have applied them.
+const queue = [];
+let busy = false;
+let failedAt = 0;
+
+async function request(url, options) {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 4000);
+  try {
+    const res = await fetch(url, { cache: 'no-store', signal: abort.signal, ...options });
+    if (!res.ok) throw new Error(res.status);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function pump() {
+  if (busy) return;
+  busy = true;
+  do {
+    const body = queue.shift();
+    try {
+      const next = body
+        ? await request('/action', { method: 'POST', body })
+        : await request('/state');
+      receive(next);
+      if (next.linkLost) $('status').textContent = 'This board lost its host board';
+      else if (Date.now() - failedAt > 5000) $('status').textContent = '';
+    } catch (e) {
+      if (body || queue.length) {
+        failedAt = Date.now();
+        queue.length = 0;
+        $('status').textContent = 'Last change may not have been sent';
+      } else {
+        $('status').textContent = 'Not connected to the board';
+      }
+    }
+  } while (queue.length);
+  busy = false;
+}
+
+function send(type, fields = {}) {
+  if (!state) return;
+  queue.push(new URLSearchParams({ type, id: state.id, p: 0, from: 0, slot: 0, v: 0, ...fields }));
+  pump();
+}
+
+function receive(next) {
+  const json = JSON.stringify(next);
+  if (json === shownJson) return;
+  if (state && next.id !== state.id) { selected = null; confirmPartner = false; disarm(); }
+  state = next;
+  shownJson = json;
+  // Announce a first-player draw that finishes while this page is open.
+  if (seenPick === null) seenPick = state.pick.who >= 0 ? state.pick.n : state.pick.n - 1;
+  if (state.pick.who >= 0 && state.pick.n !== seenPick) {
+    seenPick = state.pick.n;
+    toast(state.players[state.pick.who].name + ' goes first');
+  }
+  render();
+}
+
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').style.display = 'none', 3500);
+}
+
+// ---------------------------------------------------------------- board
+
+function el(tag, className, parent) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (parent) parent.appendChild(node);
+  return node;
+}
+
+// Players are numbered clockwise, matching the board's own screen.
+function rows(count) {
+  const top = Math.ceil(count / 2);
+  const all = [...Array(count).keys()];
+  return [all.slice(0, top), all.slice(top).reverse()];
+}
+
+function buildBoard() {
+  const board = $('board');
+  board.textContent = '';
+  panels = [];
+  const single = view !== 'table';
+  const layout = single ? [[Number(view)]] : rows(state.players.length);
+  layout.filter(players => players.length).forEach((players, r) => {
+    const row = el('div', 'row', board);
+    for (const i of players) {
+      const flip = !single && !state.solo && rotateTop && r === 0;
+      const panel = el('div', 'panel' + (flip ? ' flip' : ''), row);
+      panel.style.setProperty('--c', COLORS[i]);
+      const inner = el('div', 'inner', panel);
+      const area = el('div', 'area', inner);
+      el('div', 'sign minus', area).textContent = '−';
+      const life = el('div', 'life', area);
+      el('div', 'sign plus', area).textContent = '+';
+      const deck = el('div', 'deckname', area);
+      const out = el('div', 'outtag', area);
+      const bar = el('div', 'bar', inner);
+      el('div', 'chev', bar);
+      const summary = el('div', '', bar);
+      panels[i] = { panel, area, bar, life, deck, out, summary };
+      attachGestures(i, flip);
+    }
+  });
+}
+
+// Tap or hold the life area; swipe up from the black bar for details.
+// Each finger is tracked separately, so players can tap at the same time.
+function attachGestures(player, flip) {
+  const { panel, area, bar } = panels[player];
+  const touches = new Map();
+  // The pointer position as the player sees it.
+  const local = e => {
+    const box = panel.getBoundingClientRect();
+    let x = e.clientX - box.left, y = e.clientY - box.top;
+    if (flip) { x = box.width - x; y = box.height - y; }
+    return { x, y, width: box.width };
+  };
+  const end = id => {
+    const t = touches.get(id);
+    if (t) clearInterval(t.timer);
+    touches.delete(id);
+    return t;
+  };
+
+  panel.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    panel.setPointerCapture(e.pointerId);
+    const at = local(e);
+    const onBar = at.y >= area.offsetHeight;
+    const delta = at.x < at.width / 2 ? -1 : 1;
+    const t = { x: at.x, y: at.y, onBar, delta, moved: false, used: false, timer: 0 };
+    if (!onBar) {
+      t.timer = setInterval(() => {
+        if (t.moved) return;
+        t.used = true;
+        send('life', { p: player, v: delta * 10 });
+      }, HOLD_MS);
+    }
+    touches.set(e.pointerId, t);
+  });
+
+  panel.addEventListener('pointermove', e => {
+    const t = touches.get(e.pointerId);
+    if (!t) return;
+    const at = local(e);
+    const dx = at.x - t.x, up = t.y - at.y;
+    if (Math.abs(dx) > DRIFT_PX || Math.abs(up) > DRIFT_PX) t.moved = true;
+    if (t.onBar && !t.used && up >= Math.min(SWIPE_PX, bar.offsetHeight) && up > Math.abs(dx)) {
+      t.used = true;
+      selected = player;
+      selectedFlip = flip;
+      confirmPartner = false;
+      render();
+    }
+  });
+
+  panel.addEventListener('pointerup', e => {
+    const t = end(e.pointerId);
+    if (!t || t.moved || t.used) return;
+    if (!t.onBar) send('life', { p: player, v: t.delta });
+    // Tapping the gold bar ends that player's turn.
+    else if (state.turn === player && !state.finished) send('next');
+  });
+  panel.addEventListener('pointercancel', e => end(e.pointerId));
+  panel.addEventListener('lostpointercapture', e => end(e.pointerId));
+  panel.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+// The black bar: name, then whichever counters this mode uses.
+function summaryText(p) {
+  const parts = [p.name];
+  if (state.showDamage) parts.push('CMD ' + p.worst);
+  parts.push('PSN ' + p.poison);
+  if (p.taxes.length) parts.push('TAX ' + p.taxes.map(t => t.value).join('/'));
+  return parts.join('  ');
+}
+
+function renderBoard() {
+  const count = state.players.length;
+  if (view !== 'table' && Number(view) >= count) view = 'table';
+  $('view').style.visibility = state.solo ? 'hidden' : '';
+  const key = state.id + ':' + count + ':' + view + ':' + rotateTop;
+  if (key !== layoutKey) {
+    // Stop any hold timers on panels that are about to be replaced.
+    panels.forEach(p => p && p.panel.dispatchEvent(new PointerEvent('pointercancel')));
+    layoutKey = key;
+    buildBoard();
+    const select = $('view');
+    select.textContent = '';
+    select.add(new Option('Whole table', 'table'));
+    if (!state.solo) {
+      state.players.forEach((p, i) => select.add(new Option('Just ' + p.name, String(i))));
+    }
+    select.value = view;
+  }
+  state.players.forEach((p, i) => {
+    const ui = panels[i];
+    if (!ui) return;
+    ui.panel.classList.toggle('out', !!p.out);
+    ui.life.textContent = p.life;
+    const winner = state.finished && state.winner === i;
+    const myTurn = state.turn === i && !state.finished;
+    ui.panel.classList.toggle('turn', myTurn);
+    ui.panel.classList.toggle('winner', winner);
+    ui.panel.classList.toggle('over', state.finished);
+    ui.out.textContent = winner ? 'WINNER' : p.out ? 'OUT: ' + p.out : '';
+    ui.deck.textContent = p.deck;
+    ui.panel.dataset.name = p.name;
+    ui.summary.textContent = (myTurn ? 'END TURN \u25B8  ' : '') + summaryText(p);
+  });
+}
+
+// ---------------------------------------------------------------- details
+
+function addTile(label, value, options) {
+  const tile = el('div', 'tile', $('tiles'));
+  if (options.color) tile.style.background = options.color;
+  if (options.confirm) tile.classList.add('confirm');
+  el('div', 'label', tile).textContent = label;
+  const number = el('div', 'value' + (options.lethal ? ' lethal' : ''), tile);
+  number.textContent = value;
+  const halves = el('div', 'halves', tile);
+  const choices = options.toggle
+    ? [['', options.toggle]]
+    : [['−', () => options.step(-1)], ['+', () => options.step(1)]];
+  for (const [text, action] of choices) {
+    const b = el('button', '', halves);
+    b.textContent = text;
+    b.setAttribute('aria-label', label + ' ' + (text || 'switch'));
+    b.addEventListener('click', () => {
+      const wasConfirming = confirmPartner;
+      confirmPartner = false;
+      action(wasConfirming);
+      if (wasConfirming && !options.toggle) render();
+    });
+  }
+}
+
+function renderDetails() {
+  const open = selected !== null && selected < state.players.length && state.inGame;
+  $('details').classList.toggle('show', open);
+  if (!open) return;
+  const me = selected;
+  const p = state.players[me];
+  $('details').classList.toggle('flip', selectedFlip);
+  $('detailHead').style.background = COLORS[me];
+  $('detailTitle').textContent = p.name + '   Life ' + p.life + (p.out ? '   OUT' : '');
+  $('tiles').textContent = '';
+  renderSeatBar(me);
+
+  for (const d of p.damage) {
+    addTile(d.label, d.value, { color: COLORS[d.from], lethal: d.value >= 21,
+      step: v => send('damage', { p: me, from: d.from, slot: d.slot, v }) });
+  }
+  addTile('POISON', p.poison, { lethal: p.poison >= state.lethalPoison,
+    step: v => send('poison', { p: me, v }) });
+  if (state.canPartner) {
+    addTile(confirmPartner ? 'ERASE COMMANDER B?' : 'PARTNER (tap)',
+      confirmPartner ? 'Yes' : (p.partner ? 'On' : 'Off'),
+      { confirm: confirmPartner, toggle: wasConfirming => {
+          if (p.partner && !wasConfirming && p.secondUsed) confirmPartner = true;
+          else send('partner', { p: me, v: p.partner ? 0 : 1 });
+          render();
+        } });
+  }
+  p.taxes.forEach((tax, slot) => addTile(tax.label, tax.value,
+    { step: v => send('cast', { p: me, slot, v }) }));
+}
+
+function render() {
+  if (!state) return;
+  if (state.inGame) {
+    renderBoard();
+  } else {
+    layoutKey = '';
+    panels = [];
+    $('board').textContent = '';
+    const box = el('div', 'center', $('board'));
+    const text = el('div', '', box);
+    text.textContent = 'No game running. Open the menu to start one.';
+  }
+  renderDetails();
+  renderStatus();
+  $('gameButtons').style.display = state.inGame ? '' : 'none';
+  $('pickBtn').style.display = state.solo ? 'none' : '';
+  $('rotateBtn').textContent = 'Top row faces the far side: ' + (rotateTop ? 'On' : 'Off');
+}
+
+// ---------------------------------------------------------------- menu
+
+function disarm() {
+  if (!armed) return;
+  armed.classList.remove('armed');
+  armed.textContent = armed.dataset.label;
+  armed = null;
+}
+
+// Runs `action` on the second tap, so a game isn't thrown away by accident.
+function confirmTap(button, action) {
+  if (armed !== button) {
+    disarm();
+    armed = button;
+    button.classList.add('armed');
+    button.textContent = button.parentNode.id === 'counts' ? '✓?' : 'Tap to confirm';
+    return;
+  }
+  disarm();
+  action();
+  closeMenu();
+}
+
+function closeMenu() { disarm(); $('menu').classList.remove('show'); }
+
+// The start buttons depend on the chosen mode. A solo game may also need to know
+// how many opponents (or opposing commanders) there are.
+function startChoices() {
+  const solo = $('mode').value === 'solo';
+  const format = Number(solo ? $('soloFormat').value : $('mode').value);
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  if (!solo) {
+    const teams = format === 4;
+    return { title: teams ? 'How many teams?' : 'How many players?',
+      buttons: range(2, teams ? 3 : 6).map(n => ({ text: n, seats: n, format, opponents: 0 })) };
+  }
+  const most = format === 0 ? 6 : format === 2 ? 5 : 0;
+  if (!most) return { title: '', buttons: [{ text: 'Start', seats: 1, format, opponents: 0 }] };
+  return { title: format === 0 ? 'Opposing commanders? (a partner pair counts as 2)'
+      : 'How many opponents? (1: 25 life, more: 30)',
+    buttons: range(1, most).map(n => ({ text: n, seats: 1, format, opponents: n })) };
+}
+
+function buildStartButtons() {
+  disarm();
+  $('soloFormat').style.display = $('mode').value === 'solo' ? '' : 'none';
+  const choices = startChoices();
+  $('countTitle').textContent = choices.title;
+  $('counts').textContent = '';
+  for (const c of choices.buttons) {
+    const b = el('button', '', $('counts'));
+    b.textContent = c.text;
+    b.dataset.label = c.text;
+    b.addEventListener('click', () => {
+      const start = () => send('new', { v: c.seats, slot: c.format, from: c.opponents });
+      if (state && state.inGame) confirmTap(b, start);
+      else { start(); closeMenu(); }
+    });
+  }
+}
+$('mode').addEventListener('change', buildStartButtons);
+$('soloFormat').addEventListener('change', buildStartButtons);
+buildStartButtons();
+$('menuBtn').addEventListener('click', () => $('menu').classList.add('show'));
+$('closeBtn').addEventListener('click', closeMenu);
+$('pickBtn').addEventListener('click', () => { send('pick'); closeMenu(); });
+$('resetBtn').addEventListener('click', () => confirmTap($('resetBtn'), () => send('reset')));
+$('rotateBtn').addEventListener('click', () => {
+  rotateTop = !rotateTop;
+  prefs.set('rotate', rotateTop ? '1' : '0');
+  render();
+});
+$('view').addEventListener('change', e => {
+  view = e.target.value;
+  prefs.set('view', view);
+  render();
+});
+$('done').addEventListener('click', () => { selected = null; confirmPartner = false; render(); });
+
+// ---------------------------------------------------------------- status
+
+function renderStatus() {
+  $('round').textContent = state.inGame && state.round ? 'Round ' + state.round : '';
+  const b = state.battery;
+  $('battery').textContent = b.usb ? 'USB' : b.pct >= 0 ? b.pct + '%' : '';
+  $('battery').classList.toggle('low', !b.usb && b.pct >= 0 && b.pct <= 15);
+  const over = state.inGame && state.finished;
+  const last = state.inGame && !state.finished && state.lastStanding >= 0;
+  $('banner').style.display = over || last ? 'block' : 'none';
+  if (over) {
+    const result = state.solo ? (state.winner >= 0 ? 'You won' : 'You lost')
+      : state.winner >= 0 ? state.players[state.winner].name + ' wins' : 'Draw';
+    $('banner').textContent = result + ' – open the menu for a new game';
+  } else if (last) {
+    $('banner').textContent = state.players[state.lastStanding].name + ' is the last one standing. Tap to end the game';
+  }
+  $('endBtn').style.display = state.finished ? 'none' : '';
+  $('undoBtn').style.display = state.finished || !state.round ? 'none' : '';
+  $('resetBtn').dataset.label = state.finished ? 'Rematch' : 'Reset game';
+  if (armed !== $('resetBtn')) $('resetBtn').textContent = $('resetBtn').dataset.label;
+}
+
+function openEnd() {
+  if (!state || !state.inGame || state.finished) return;
+  const list = $('endList');
+  list.textContent = '';
+  el('div', '', list).textContent = state.solo ? 'How did it end?' : 'Who won?';
+  const choice = (label, value, color) => {
+    const b = el('button', '', list);
+    b.textContent = b.dataset.label = label;
+    if (color) b.style.background = color;
+    b.addEventListener('click', () => confirmTap(b, () => {
+      send('end', { v: value });
+      $('end').classList.remove('show');
+    }));
+  };
+  if (state.solo) {
+    choice('I won', 0, COLORS[0]);
+    choice('I lost', -1);
+  } else {
+    state.players.forEach((p, i) => choice(p.name + (p.deck ? '  –  ' + p.deck : ''), i, p.out ? '' : COLORS[i]));
+    choice('Draw / no winner', -1);
+  }
+  const back = el('button', '', list);
+  back.textContent = 'Back to the game';
+  back.addEventListener('click', () => { disarm(); $('end').classList.remove('show'); });
+  $('end').classList.add('show');
+}
+
+// ---------------------------------------------------------------- requests
+
+const get = url => request(url);
+const post = (url, fields) => request(url, { method: 'POST', body: new URLSearchParams(fields) });
+
+let deckList = null;   // last reply from /decks
+let seatBarFor = '';
+
+// The turn button, deck chooser and name box on the details screen. They are
+// kept while the tiles redraw, so typing isn't interrupted.
+function renderSeatBar(me) {
+  const p = state.players[me];
+  $('turnBtn').style.display = state.finished || state.turn === me || state.solo ? 'none' : '';
+  const host = !state.joined && !state.finished;
+  $('deckSel').style.display = $('nameBox').style.display = host ? '' : 'none';
+  const key = state.id + ':' + me + ':' + p.deckId;
+  if (!host || key === seatBarFor) return;
+  seatBarFor = key;
+  get('/decks').then(data => {
+    deckList = data;
+    const select = $('deckSel');
+    select.textContent = '';
+    select.add(new Option('No deck chosen', '0'));
+    for (const d of data.decks) select.add(new Option(d.commander ? d.name + ' (' + d.commander + ')' : d.name, d.id));
+    select.value = String(p.deckId);
+    if (document.activeElement !== $('nameBox')) $('nameBox').value = (data.seats[me] || {}).player || '';
+  }).catch(() => { seatBarFor = ''; });
+}
+
+$('turnBtn').addEventListener('click', () => { send('turn', { p: selected }); selected = null; render(); });
+$('deckSel').addEventListener('change', e => post('/seat', { p: selected, deck: e.target.value }).then(pump));
+$('nameBox').addEventListener('change', e => post('/seat', { p: selected, setName: 1, name: e.target.value }));
+
+// ---------------------------------------------------------------- pages
+
+let pageName = '';
+
+function openPage(name, title) {
+  closeMenu();
+  pageName = name;
+  $('pageTitle').textContent = title;
+  $('pageBody').textContent = '';
+  $('page').classList.add('show');
+}
+$('pageClose').addEventListener('click', () => {
+  pageName = '';
+  $('page').classList.remove('show');
+  seatBarFor = '';
+});
+
+function add(parent, tag, text, className) {
+  const node = el(tag, className, parent);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function button(parent, text, action) {
+  const b = add(parent, 'button', text);
+  b.dataset.label = text;
+  b.addEventListener('click', () => action(b));
+  return b;
+}
+// A link is shown only for a real web address.
+function link(parent, url) {
+  if (!/^https?:\/\//i.test(url || '')) return;
+  const a = add(parent, 'a', url);
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+}
+const clock = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+const maker = by => by === 0 ? 'board' : by === 1 ? 'phone' : by.toString(16).toUpperCase().padStart(4, '0');
+const dateText = t => t ? new Date(t * 1000).toLocaleString() : 'date unknown';
+
+function logLines(parent, entries) {
+  for (const e of [...entries].reverse()) {
+    const line = add(parent, 'div', undefined, 'logline');
+    add(line, 'span', clock(e.at), 'when');
+    add(line, 'span', e.text, 'what');
+    add(line, 'span', maker(e.by), 'who');
+  }
+}
+
+const failed = () => add($('pageBody'), 'div', 'Could not reach the board. Close this and try again.', 'bad');
+
+async function showLog() {
+  openPage('log', 'Game log');
+  try {
+    const data = await get('/log');
+    if (pageName !== 'log') return;
+    const body = $('pageBody');
+    if (data.joined) return add(body, 'div', 'The log is kept on the host board. Connect to its Wi-Fi to see it.');
+    add(body, 'div', 'Playing time ' + clock(data.seconds) + '. Newest first.', 'muted');
+    if (data.dropped) add(body, 'div', data.dropped + ' older entries are no longer kept.', 'muted');
+    logLines(body, data.entries);
+  } catch (e) { failed(); }
+}
+
+// Wins and games for each deck and each named player.
+function tally(games, key) {
+  const totals = new Map();
+  for (const g of games) {
+    for (const p of g.players) {
+      if (!p[key]) continue;
+      const t = totals.get(p[key]) || { games: 0, wins: 0 };
+      t.games++;
+      if (p.won) t.wins++;
+      totals.set(p[key], t);
+    }
+  }
+  return [...totals].sort((a, b) => b[1].wins - a[1].wins || b[1].games - a[1].games);
+}
+
+async function showGames() {
+  openPage('games', 'Past games');
+  try {
+    const data = await get('/games');
+    if (pageName !== 'games') return;
+    const body = $('pageBody');
+    if (data.joined) add(body, 'div', 'This board has joined another. New results are saved on the host board.', 'muted');
+    if (!data.games.length) return add(body, 'div', 'No finished games yet. Use "End game" to record one.');
+    for (const [title, key] of [['Decks', 'deck'], ['Players', 'player']]) {
+      const rows = tally(data.games, key);
+      if (!rows.length) continue;
+      add(body, 'h3', title);
+      const table = add(body, 'table');
+      for (const [name, t] of rows) {
+        const tr = add(table, 'tr');
+        add(tr, 'td', name);
+        add(tr, 'td', t.wins + ' of ' + t.games + ' won (' + Math.round(100 * t.wins / t.games) + '%)');
+      }
+    }
+    add(body, 'h3', 'Games');
+    const csv = add(body, 'a', 'Download all games as a spreadsheet (CSV)');
+    csv.href = '/games.csv';
+    csv.download = 'mtg-games.csv';
+    for (const g of data.games) {
+      const card = add(body, 'div', undefined, 'card');
+      add(card, 'b', g.mode + (g.solo ? ' solo' : '') + ': ' + g.result);
+      add(card, 'div', dateText(g.ended) + ' · round ' + g.rounds + ' · ' + Math.round(g.seconds / 60) + ' min', 'muted');
+      button(card, 'Details', () => showGame(g.id));
+    }
+    button(body, 'Delete all past games', b => confirmTap(b, () => post('/games/delete', { all: 1 }).then(showGames)));
+  } catch (e) { failed(); }
+}
+
+async function showGame(id) {
+  openPage('game', 'Game ' + id);
+  try {
+    const g = await get('/game?id=' + id);
+    const body = $('pageBody');
+    button(body, '‹ All games', showGames);
+    add(body, 'b', g.mode + (g.solo ? ' solo' : '') + ': ' + g.result);
+    add(body, 'div', dateText(g.ended) + ' · round ' + g.rounds + ' · ' + g.turns + ' turns · ' + Math.round(g.seconds / 60) + ' min', 'muted');
+    for (const p of g.players) {
+      const card = add(body, 'div', undefined, 'card');
+      add(card, 'b', p.seat + (p.player ? '  ' + p.player : '') + (p.won ? '  ★ winner' : ''));
+      if (p.deck) add(card, 'div', p.deck + (p.commander ? ' – ' + p.commander : ''));
+      add(card, 'div', 'Life ' + p.life + ' · poison ' + p.poison + ' · worst commander damage ' + p.worstCommanderDamage +
+        ' · commander casts ' + p.commanderCasts, 'muted');
+      if (p.out) add(card, 'div', 'Out in round ' + p.outRound + ' (' + p.out + '), eliminated #' + p.outOrder, 'muted');
+      link(card, p.url);
+    }
+    add(body, 'h3', 'Log');
+    logLines(body, g.log);
+    button(body, 'Delete this game', b => confirmTap(b, () => post('/games/delete', { id }).then(showGames)));
+  } catch (e) { failed(); }
+}
+
+// <deck-parser>
+// Reads a pasted deck list. It understands the plain "1 Sol Ring" lines every
+// tool can export, plus their common extras: section headings, set codes,
+// Archidekt [categories] and ^labels^, and TappedOut's *CMDR* marks.
+function parseDeck(text) {
+  const cards = new Map();
+  const commanders = [];
+  let section = 'main';
+  let skipped = 0;
+  const headings = /^(commanders?|deck|main ?deck|main(?: ?board)?|side ?board|maybe ?board|considering|tokens?|companion|about)\s*(?:\(\d+\))?\s*:?$/i;
+  for (let line of String(text).split(/\r?\n/)) {
+    line = line.trim();
+    if (!line) {
+      if (section === 'commander' && commanders.length) section = 'main';
+      continue;
+    }
+    const heading = line.replace(/^(\/\/|#)\s*/, '').match(headings);
+    if (heading) {
+      const word = heading[1].toLowerCase();
+      section = word.startsWith('commander') ? 'commander' : /^(deck|main)/.test(word) ? 'main' : 'skip';
+      continue;
+    }
+    if (/^(\/\/|#)/.test(line) || /^name\s+/i.test(line)) continue;
+    let aside = /^SB:\s*/i.test(line);
+    line = line.replace(/^SB:\s*/i, '');
+    const found = line.match(/^(\d{1,3})\s*[xX]?\s+(.+)$/);
+    if (!found) { if (section !== 'skip') skipped++; continue; }
+    const quantity = Number(found[1]);
+    let name = found[2];
+    let leads = section === 'commander' || /\*CMDR\*/i.test(name);
+    for (const tag of name.match(/\[[^\]]*\]/g) || []) {
+      if (/\bcommander\b/i.test(tag)) leads = true;
+      if (/\{noDeck\}|\b(maybeboard|sideboard)\b/i.test(tag)) aside = true;
+    }
+    name = name.replace(/\[[^\]]*\]/g, '').replace(/\^[^^]*\^/g, '').replace(/\*[A-Za-z]{1,6}\*/g, '').trim();
+    // A set code, with an optional collector number: (2X2) 190
+    name = name.replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+[A-Za-z0-9★-]+)?$/, '').trim();
+    if (!name || !quantity || aside || section === 'skip') continue;
+    cards.set(name, (cards.get(name) || 0) + quantity);
+    if (leads && !commanders.includes(name) && commanders.length < 2) commanders.push(name);
+  }
+  const list = [...cards].map(([name, quantity]) => [quantity, name]);
+  return { cards: list, commanders, skipped, count: list.reduce((n, c) => n + c[0], 0) };
+}
+// </deck-parser>
+
+const SOURCES = ['Moxfield', 'Archidekt', 'Mythic Tools', 'TappedOut', 'MTGGoldfish', 'Deckstats', 'ManaBox', 'MTG Arena', 'Other'];
+
+function sourceFromUrl(url) {
+  const match = [['moxfield', 'Moxfield'], ['archidekt', 'Archidekt'], ['mythic.tools', 'Mythic Tools'],
+    ['tappedout', 'TappedOut'], ['mtggoldfish', 'MTGGoldfish'], ['deckstats', 'Deckstats'], ['manabox', 'ManaBox']]
+    .find(([part]) => url.toLowerCase().includes(part));
+  return match ? match[1] : '';
+}
+
+function field(parent, tag, placeholder, max) {
+  const input = add(parent, tag);
+  input.placeholder = placeholder;
+  input.setAttribute('aria-label', placeholder);
+  if (max) input.maxLength = max;
+  return input;
+}
+
+async function showDecks(note) {
+  openPage('decks', 'Decks');
+  let data;
+  try { data = await get('/decks'); } catch (e) { return failed(); }
+  if (pageName !== 'decks') return;
+  deckList = data;
+  const body = $('pageBody');
+  if (note) add(body, 'div', note, 'good');
+  if (data.joined) add(body, 'div', 'This board has joined another. To give players decks, use the host board.', 'bad');
+
+  add(body, 'h3', 'Saved decks (' + data.decks.length + ' of ' + data.max + ')');
+  for (const d of data.decks) {
+    const card = add(body, 'div', undefined, 'card');
+    add(card, 'b', d.name);
+    add(card, 'div', (d.commander || 'No commander set') + ' · ' + d.count + ' cards · ' + d.source, 'muted');
+    button(card, 'View', () => showDeck(d.id));
+  }
+
+  if (!data.joined && data.seats.length) {
+    add(body, 'h3', 'Who is using what');
+    data.seats.forEach((seat, p) => {
+      const row = add(body, 'div', undefined, 'row2');
+      add(row, 'span', seat.name);
+      const name = field(row, 'input', 'Player name', 11);
+      name.value = seat.player;
+      name.addEventListener('change', () => post('/seat', { p, setName: 1, name: name.value }));
+      const select = add(row, 'select');
+      select.setAttribute('aria-label', 'Deck for ' + seat.name);
+      select.add(new Option('No deck', '0'));
+      for (const d of data.decks) select.add(new Option(d.name, d.id));
+      select.value = String(seat.deckId);
+      select.addEventListener('change', () => post('/seat', { p, deck: select.value }).then(pump));
+    });
+  }
+
+  add(body, 'h3', 'Add a deck by pasting its list');
+  add(body, 'div', 'In your deck tool, choose Export or Copy as text, then paste here. This works without internet.', 'muted');
+  const name = field(body, 'input', 'Deck name', 60);
+  const url = field(body, 'input', 'Link to the deck (optional)', 200);
+  const source = add(body, 'select');
+  source.setAttribute('aria-label', 'Which tool');
+  for (const s of SOURCES) source.add(new Option(s, s));
+  source.value = 'Other';
+  url.addEventListener('input', () => { source.value = sourceFromUrl(url.value) || source.value; });
+  const list = field(body, 'textarea', '1 Sol Ring\n1 Command Tower\n...');
+  const summary = add(body, 'div', '', 'muted');
+  const leaders = [add(body, 'select'), add(body, 'select')];
+  let parsed = parseDeck('');
+  const refresh = () => {
+    parsed = parseDeck(list.value);
+    summary.textContent = parsed.count + ' cards read' + (parsed.skipped ? ', ' + parsed.skipped + ' lines not understood' : '');
+    leaders.forEach((select, i) => {
+      const old = select.value;
+      select.textContent = '';
+      select.setAttribute('aria-label', i ? 'Second commander' : 'Commander');
+      select.add(new Option(i ? 'No second commander' : 'Choose the commander (optional)', ''));
+      for (const [, card] of parsed.cards) select.add(new Option(card, card));
+      select.value = parsed.commanders[i] || (parsed.cards.some(c => c[1] === old) ? old : '');
+    });
+  };
+  list.addEventListener('input', refresh);
+  refresh();
+  const result = add(body, 'div', '', 'bad');
+  button(body, 'Save deck', async () => {
+    const commanders = leaders.map(s => s.value).filter((v, i, all) => v && all.indexOf(v) === i);
+    const deck = { name: name.value.trim() || commanders[0] || '', commanders, source: source.value,
+      url: url.value.trim(), cards: parsed.cards };
+    try {
+      const reply = await post('/deck', { json: JSON.stringify(deck) });
+      if (reply.ok) showDecks('Saved ' + deck.name);
+      else result.textContent = reply.error;
+    } catch (e) { result.textContent = 'Could not reach the board'; }
+  });
+
+  add(body, 'h3', 'Import from an Archidekt link');
+  add(body, 'div', data.wifi
+    ? 'The board will join "' + data.wifi + '" for a moment to fetch the deck. Your phone may briefly disconnect.'
+    : 'First give the board your home Wi-Fi below. It only joins that network while importing.', 'muted');
+  const deckUrl = field(body, 'input', 'https://archidekt.com/decks/...', 200);
+  const importNote = add(body, 'div', data.import.state === 1 ? 'Importing…' : '', 'muted');
+  button(body, 'Import', async () => {
+    try {
+      const reply = await post('/import', { url: deckUrl.value.trim() });
+      if (!reply.ok) { importNote.textContent = reply.error; return; }
+      importNote.textContent = 'Importing…';
+      watchImport(importNote);
+    } catch (e) { importNote.textContent = 'Could not reach the board'; }
+  });
+  if (data.import.state === 1) watchImport(importNote);
+
+  add(body, 'h3', 'Home Wi-Fi for imports');
+  add(body, 'div', 'Saved on this board, unencrypted. The password is never shown again. Only 2.4 GHz networks work.', 'muted');
+  const ssid = field(body, 'input', 'Network name', 32);
+  ssid.value = data.wifi;
+  const password = field(body, 'input', 'Password', 63);
+  password.type = 'password';
+  const wifiNote = add(body, 'div', '', 'muted');
+  const row = add(body, 'div', undefined, 'row2');
+  button(row, 'Save Wi-Fi', async () => {
+    const reply = await post('/wifi', { ssid: ssid.value, password: password.value });
+    if (reply.ok) showDecks(ssid.value ? 'Home Wi-Fi saved' : 'Home Wi-Fi removed');
+    else wifiNote.textContent = reply.error;
+  });
+  if (data.wifi) button(row, 'Forget', () => post('/wifi', { ssid: '', password: '' }).then(() => showDecks('Home Wi-Fi removed')));
+}
+
+// Polls until an import ends. Dropped requests are expected while it runs.
+async function watchImport(note) {
+  for (let i = 0; i < 90 && pageName === 'decks' && note.isConnected; i++) {
+    await new Promise(done => setTimeout(done, 1000));
+    try {
+      const data = await get('/decks');
+      if (data.import.state === 2) return showDecks('Deck imported');
+      if (data.import.state === 3) { note.textContent = data.import.message; note.className = 'bad'; return; }
+    } catch (e) {}
+  }
+}
+
+async function showDeck(id) {
+  openPage('deck', 'Deck');
+  try {
+    const d = await get('/deck?id=' + id);
+    const body = $('pageBody');
+    button(body, '‹ All decks', () => showDecks());
+    add(body, 'b', d.name);
+    if (d.commanders.length) add(body, 'div', 'Commander: ' + d.commanders.join(' + '));
+    add(body, 'div', d.count + ' cards · ' + d.source, 'muted');
+    link(body, d.url);
+    const list = add(body, 'div', undefined, 'card');
+    if (!d.cards.length) add(list, 'div', 'No card list saved.', 'muted');
+    for (const [quantity, card] of d.cards) add(list, 'div', quantity + ' ' + card);
+    button(body, 'Delete this deck', b => confirmTap(b, () => post('/deck/delete', { id }).then(() => showDecks('Deck deleted'))));
+  } catch (e) { failed(); }
+}
+
+const PAGES = { log: showLog, games: showGames, decks: () => showDecks() };
+document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => PAGES[b.dataset.page]()));
+$('endBtn').addEventListener('click', () => { closeMenu(); openEnd(); });
+$('undoBtn').addEventListener('click', () => { send('undo'); closeMenu(); });
+$('banner').addEventListener('click', () => {
+  if (state.finished) $('menu').classList.add('show');
+  else openEnd();
+});
+
+// The board has no clock, so lend it this device's time.
+post('/time', { epoch: Math.floor(Date.now() / 1000) }).catch(() => {});
+
+setInterval(() => { if (!document.hidden) pump(); }, 700);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pump(); });
+pump();
+</script>
+</body>
+</html>

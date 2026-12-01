@@ -1,0 +1,247 @@
+#pragma once
+// Screens, drawing and tap handling for the life tracker.
+#include <LovyanGFX.hpp>
+#include <time.h>
+
+#include "game.h"
+#include "journal.h"
+#include "protocol.h"
+#include "records.h"
+#include "settings.h"
+
+namespace ui {
+
+constexpr int SCREEN_W = 320;
+constexpr int SCREEN_H = 240;
+
+// Draws into `frame`, a SCREEN_W x SCREEN_H canvas. The caller shows it.
+class Tracker {
+public:
+    struct Rect {
+        int x, y, w, h;
+        bool contains(int px, int py) const {
+            return px >= x && px < x + w && py >= y && py < y + h;
+        }
+    };
+
+    explicit Tracker(LGFX_Sprite& frame) : _frame(frame) {}
+
+    // A short touch that ended at (x, y).
+    void tap(int x, int y);
+    // Called repeatedly while a touch that started at (x, y) is held down.
+    // Returns true if the hold did something.
+    bool hold(int x, int y);
+    // Called while a finger that started at (startX, startY) is now at (x, y).
+    // Returns true once it counts as a swipe up from a player's black bar.
+    bool swipe(int startX, int startY, int x, int y);
+    // For saving and resuming.
+    const game::Game& state() const { return _game; }
+    bool inGame() const { return _inGame; }
+    void resume(const game::Game& saved);
+    // A change from a phone or a joined board. Returns false if it is invalid,
+    // meant for an earlier game, or couldn't be passed on to the host.
+    // `source` says who made the change, for the log.
+    bool apply(const Command& c, uint16_t source = journal::FROM_PHONE);
+    // Stored games and decks. Optional.
+    void setArchive(Archive* archive) { _archive = archive; }
+    // The current game's log, kept by the host.
+    const journal::Journal& log() const { return _log; }
+    void restoreLog(const journal::Journal& saved);
+    void countPlayTime(uint32_t seconds);
+    // Call when the real time becomes known.
+    void clockWasSet();
+    // Host only.
+    bool assignDeck(int player, int deckId, const char* label, uint16_t source);
+    bool setPlayerName(int player, const char* name);
+    bool isJoined() const { return joined(); }
+    // `percent` is -1 when there is no battery to report.
+    bool setBattery(int percent, bool usb) {
+        const bool changed = percent != _batteryPercent || usb != _usb;
+        _batteryPercent = percent;
+        _usb = usb;
+        return changed;
+    }
+    int batteryPercent() const { return _batteryPercent; }
+    bool onUsb() const { return _usb; }
+    // This board's screen and power settings, edited on the Settings screen.
+    const settings::Settings& config() const { return _config; }
+    void setConfig(const settings::Settings& c) { _config = c; }
+    // Power off: the Power Off buttons (or the idle timer) ask for it, and the
+    // caller then puts the board to sleep.
+    void requestPowerOff() {
+        _screen = Screen::PoweringOff;
+        _powerOff = true;
+    }
+    bool powerOffRequested() const { return _powerOff; }
+    // The link between boards. Optional.
+    void setLink(LinkControls* link) { _link = link; }
+    // Host: what joined boards should be shown.
+    Shared shared() const;
+    // Client: replaces this board's game with the host's. True if it differed.
+    bool adopt(const Shared& s);
+    // True while a joined board can't reach its host.
+    bool linkLost() const { return joined() && !_link->status().connected; }
+    // The host lets new boards join only while this is true.
+    bool linkScreenOpen() const { return _screen == Screen::Link; }
+    // Which player this board shows, or -1 for the whole table.
+    int view() const { return _view; }
+    void setView(int player) {
+        _view = player >= 0 && player < game::MAX_PLAYERS ? player : -1;
+    }
+    // Changes whenever a game is started, reset or resumed.
+    uint32_t gameId() const { return _gameId; }
+    // First-player draws: how many so far, and the latest result (-1 while
+    // none has finished).
+    int pickCount() const { return _pickCount; }
+    int pickResult() const { return _pickStep >= _pickSteps ? _picked : -1; }
+    // Wi-Fi details shown on the "connect phones" screen.
+    void setNetwork(const String& ssid, const String& password, const String& url);
+    // Advances animations. Returns true if the screen needs redrawing.
+    bool tick(uint32_t nowMs);
+    void draw();
+
+private:
+    enum class Screen {
+        Setup, Board, Details, Menu, Picking, Phones, Link, Settings, PoweringOff,
+        EndGame, Result, Log, Games, DeckPick
+    };
+    struct Seat {
+        Rect area;
+        bool flipped;  // faces the top edge of the device
+    };
+
+    // One box on the player details screen.
+    struct Tile {
+        enum Kind { Damage, Poison, Partner, Tax } kind;
+        int from;  // attacking player, for Damage
+        int slot;  // which commander, for Damage and Tax
+    };
+    static constexpr int MAX_TILES = game::MAX_DAMAGE_SOURCES + 4;
+    struct Grid {
+        Tile tiles[MAX_TILES];
+        int count, columns, tileW, tileH;
+    };
+
+    // The steps for choosing a new game, and one button on those screens.
+    enum class SetupStep { Mode, Seats, SoloFormat, SoloCount };
+    struct Choice {
+        Rect r;
+        const char* title;
+        const char* note;
+        int value;
+        uint32_t color;
+    };
+    static constexpr int MAX_CHOICES = 6;
+    int setupChoices(Choice* out) const;
+    void choose(int value);
+    void setupBack();
+    void openSetup();
+    void newGame(int format, int seats, int opponents);
+
+    // Every change to the game goes through submit(), which sends it to the
+    // host when this board has joined one.
+    bool submit(Command c);
+    bool execute(const Command& c, uint16_t source);
+    bool change(const Command& c);
+
+    void startLog();
+    void openEndGame();
+    void tapEndGame(int x, int y);
+    void tapResult(int x, int y);
+    void tapLog(int x, int y);
+    void tapGames(int x, int y);
+    void tapDeckPick(int x, int y);
+    void drawEndGame();
+    void drawResult();
+    void drawLog();
+    void drawGames();
+    void drawDeckPick();
+    void drawBattery(LovyanGFX& g, int x, int y);
+    void drawCenter();
+    // True when one player is left and the result hasn't been recorded.
+    bool awaitingResult() const {
+        return _inGame && !_game.finished && _game.lastStanding() >= 0;
+    }
+
+    bool joined() const { return _link && _link->status().role == LinkStatus::Client; }
+
+    // One button on the Link screen.
+    struct LinkButton {
+        Rect r;
+        char text[28];
+        int action;
+        uint32_t color;
+    };
+    static constexpr int MAX_LINK_BUTTONS = 6;
+    int linkButtons(LinkButton* out) const;
+    void tapLink(int x, int y);
+    void drawLink();
+    void leaveSideScreen();  // back from the phones, link or settings screen
+
+    Rect menuItem(int item) const;
+    Rect settingRow(int item) const;
+    void tapSettings(int x, int y);
+    void drawSettings();
+
+    // The player filling the screen, or -1 when the whole table is shown.
+    int viewSeat() const {
+        return !_game.solo() && _view < _game.count ? _view : -1;
+    }
+    bool fullScreen() const { return _game.solo() || viewSeat() >= 0; }
+
+    Grid detailGrid() const;
+    Rect menuButton() const;  // bounds of the round menu button on the board
+    bool onMenuButton(int x, int y) const;
+    Seat seat(int player) const;
+    int seatAt(int x, int y) const;
+    bool adjustLife(int x, int y, int amount);
+    int barAt(int x, int y) const;  // whose black bar is here, or -1
+
+    void tapSetup(int x, int y);
+    void tapBoard(int x, int y);
+    void tapDetails(int x, int y);
+    void tapMenu(int x, int y);
+    void startPicking();
+    void animatePick(int winner);
+
+    void drawSetup();
+    void drawBoard();
+    void drawPanel(int player);
+    void drawDetails();
+    void drawMenu();
+    void drawPhones();
+    void button(LovyanGFX& g, const Rect& r, const char* label, uint32_t color);
+
+    LGFX_Sprite& _frame;
+    game::Game _game;
+    Screen _screen = Screen::Setup;
+    SetupStep _step = SetupStep::Mode;
+    int _setupFormat = game::Commander;
+    bool _inGame = false;
+    int _selected = 0;     // player shown on the details screen
+    int _confirming = -1;  // menu button waiting for a second tap
+    bool _confirmPartnerOff = false;
+
+    int _picked = -1;      // winner of the first-player draw
+    int _highlight = -1;
+    int _pickStep = 0;
+    int _pickSteps = 0;
+    uint32_t _nextStepMs = 0;
+    int _pickCount = 0;
+    uint32_t _gameId = 1;
+
+    String _ssid, _password, _url;
+
+    LinkControls* _link = nullptr;
+    settings::Settings _config;
+    Archive* _archive = nullptr;
+    journal::Journal _log{};
+    int _page = 0;  // on the log, past games and deck screens
+    bool _clockSet = false;
+    int _batteryPercent = -1;
+    bool _usb = false;
+    bool _powerOff = false;
+    int _view = -1;
+};
+
+}  // namespace ui

@@ -1,0 +1,1170 @@
+#include "ui.h"
+
+#include <Arduino.h>
+#include <esp_random.h>
+
+#include "ui_style.h"
+
+namespace ui {
+namespace {
+
+constexpr int STRIP_H = 34;  // black bar along each player's near edge
+constexpr int SWIPE_PX = 28;  // upward travel that opens player details
+constexpr int MENU_R = 19;   // menu button in the middle of the board
+constexpr int HOLD_STEP = 10;
+
+constexpr int HEADER_H = 42;
+const Tracker::Rect TURN_BUTTON{126, 4, 58, 31};
+const Tracker::Rect DECK_BUTTON{187, 4, 58, 31};
+const Tracker::Rect DONE_BUTTON{248, 4, 69, 31};
+
+// Screen <-> player coordinates for something rotated to face the top edge.
+void flipPoint(int w, int h, int& x, int& y) {
+    x = w - 1 - x;
+    y = h - 1 - y;
+}
+
+}  // namespace
+
+// Players are numbered clockwise: top row left to right, then bottom row right
+// to left. A solo game uses the whole screen.
+Tracker::Seat Tracker::seat(int player) const {
+    if (fullScreen()) return {{0, 0, SCREEN_W, SCREEN_H}, false};
+    const int top = (_game.count + 1) / 2;
+    const int bottom = _game.count - top;
+    const bool onTop = player < top;
+    const int columns = onTop ? top : bottom;
+    const int column = onTop ? player : bottom - 1 - (player - top);
+    const int x0 = SCREEN_W * column / columns;
+    const int x1 = SCREEN_W * (column + 1) / columns;
+    return {{x0, onTop ? 0 : SCREEN_H / 2, x1 - x0, SCREEN_H / 2}, onTop};
+}
+
+int Tracker::seatAt(int x, int y) const {
+    if (viewSeat() >= 0) return viewSeat();
+    for (int i = 0; i < _game.count; i++) {
+        if (seat(i).area.contains(x, y)) return i;
+    }
+    return -1;
+}
+
+// In the middle of the table, or out of the way in the corner when solo.
+Tracker::Rect Tracker::menuButton() const {
+    const int cx = fullScreen() ? SCREEN_W - 26 : SCREEN_W / 2;
+    const int cy = fullScreen() ? 26 : SCREEN_H / 2;
+    return {cx - MENU_R, cy - MENU_R, MENU_R * 2 + 1, MENU_R * 2 + 1};
+}
+
+bool Tracker::onMenuButton(int x, int y) const {
+    const Rect r = menuButton();
+    if (awaitingResult() && Rect{r.x - 45, r.y, r.w + 90, r.h}.contains(x, y)) return true;
+    const int dx = x - (r.x + MENU_R), dy = y - (r.y + MENU_R);
+    return dx * dx + dy * dy <= (MENU_R + 3) * (MENU_R + 3);
+}
+
+// -amount on the player's left half, +amount on their right half.
+bool Tracker::adjustLife(int x, int y, int amount) {
+    if (onMenuButton(x, y)) return false;
+    const int i = seatAt(x, y);
+    if (i < 0) return false;
+    const Seat s = seat(i);
+    int lx = x - s.area.x, ly = y - s.area.y;
+    if (s.flipped) flipPoint(s.area.w, s.area.h, lx, ly);
+    if (ly >= s.area.h - STRIP_H) return false;
+    return submit({Command::Life, i, 0, 0, lx < s.area.w / 2 ? -amount : amount, 0});
+}
+
+void Tracker::tap(int x, int y) {
+    switch (_screen) {
+        case Screen::Setup: tapSetup(x, y); break;
+        case Screen::Board: tapBoard(x, y); break;
+        case Screen::Details: tapDetails(x, y); break;
+        case Screen::Menu: tapMenu(x, y); break;
+        case Screen::Phones: leaveSideScreen(); break;
+        case Screen::Link: tapLink(x, y); break;
+        case Screen::Settings: tapSettings(x, y); break;
+        case Screen::PoweringOff: break;
+        case Screen::EndGame: tapEndGame(x, y); break;
+        case Screen::Result: tapResult(x, y); break;
+        case Screen::Log: tapLog(x, y); break;
+        case Screen::Games: tapGames(x, y); break;
+        case Screen::DeckPick: tapDeckPick(x, y); break;
+        case Screen::Picking:
+            // Ignored until the draw has finished.
+            if (_pickStep >= _pickSteps) _screen = Screen::Board;
+            break;
+    }
+}
+
+bool Tracker::hold(int x, int y) {
+    return _screen == Screen::Board && adjustLife(x, y, HOLD_STEP);
+}
+
+bool Tracker::swipe(int startX, int startY, int x, int y) {
+    if (_screen != Screen::Board || onMenuButton(startX, startY)) return false;
+    const int i = seatAt(startX, startY);
+    if (i < 0) return false;
+    const Seat s = seat(i);
+    int sx = startX - s.area.x, sy = startY - s.area.y;
+    int lx = x - s.area.x, ly = y - s.area.y;
+    if (s.flipped) {
+        flipPoint(s.area.w, s.area.h, sx, sy);
+        flipPoint(s.area.w, s.area.h, lx, ly);
+    }
+    // "Up" is toward the middle of the table from this player's side.
+    const int up = sy - ly;
+    if (sy < s.area.h - STRIP_H || up < SWIPE_PX || up <= abs(lx - sx)) return false;
+    _selected = i;
+    _confirmPartnerOff = false;
+    _screen = Screen::Details;
+    return true;
+}
+
+void Tracker::resume(const game::Game& saved) {
+    _game = saved;
+    _inGame = true;
+    _gameId = esp_random();
+    _screen = _game.finished ? Screen::Result : Screen::Board;
+}
+
+void Tracker::setNetwork(const String& ssid, const String& password, const String& url) {
+    _ssid = ssid;
+    _password = password;
+    _url = url;
+}
+
+void Tracker::newGame(int format, int seats, int opponents) {
+    if (!_game.start(format, seats, opponents)) return;
+    _inGame = true;
+    _gameId = esp_random();
+    _picked = -1;
+    // A new game may seat different people. A rematch keeps their names.
+    memset(_log.names, 0, sizeof(_log.names));
+    startLog();
+}
+
+bool Tracker::apply(const Command& c, uint16_t source) {
+    if (c.gameId != _gameId) return false;
+    return joined() ? _link->send(c) : execute(c, source);
+}
+
+bool Tracker::submit(Command c) {
+    c.gameId = _gameId;
+    return apply(c, journal::FROM_BOARD);
+}
+
+// Makes a change and writes down what it did.
+bool Tracker::execute(const Command& c, uint16_t source) {
+    if (c.type == Command::NewGame) {
+        if (!game::validSetup(c.slot, c.value, c.from)) return false;
+        newGame(c.slot, c.value, c.from);
+        // Leave the join screens up while other people are still connecting.
+        if (_screen != Screen::Phones && _screen != Screen::Link) _screen = Screen::Board;
+        return true;
+    }
+    if (!_inGame) return false;
+    if (c.type == Command::Reset) {
+        // A reset keeps decks but starts a fresh game and log.
+        _game.reset();
+        _gameId = esp_random();
+        _picked = -1;
+        startLog();
+        if (_screen == Screen::Details || _screen == Screen::Picking ||
+            _screen == Screen::Result || _screen == Screen::EndGame) {
+            _screen = Screen::Board;
+        }
+        return true;
+    }
+    if (_game.finished) return false;  // the result is already recorded
+    const game::Game was = _game;
+    if (!change(c)) return false;
+    _log.observe(was, _game, source);
+    if (_game.finished) {
+        if (_archive) _archive->record(_game, _log);
+        if (_screen != Screen::Phones && _screen != Screen::Link) _screen = Screen::Result;
+    }
+    return true;
+}
+
+bool Tracker::change(const Command& c) {
+    const bool playerOk = c.player >= 0 && c.player < _game.count;
+    const int step = game::clampInt(c.value, -1, 1);
+    switch (c.type) {
+        case Command::PickFirst:
+            if (_game.solo()) return false;
+            startPicking();
+            _game.setFirst(_picked);  // ignored once turns are being passed
+            return true;
+        case Command::NextTurn: return _game.nextTurn();
+        case Command::PreviousTurn: return _game.previousTurn();
+        case Command::SetTurn:
+            if (!playerOk) return false;
+            if (!_game.setFirst(c.player)) _game.setTurn(c.player);
+            return true;
+        case Command::EndGame: return _game.finish(c.value);
+        case Command::Life:
+            if (!playerOk) return false;
+            _game.changeLife(c.player, game::clampInt(c.value, -10, 10));
+            return true;
+        case Command::Poison:
+            if (!playerOk) return false;
+            _game.changePoison(c.player, step);
+            return true;
+        case Command::Cast:
+            if (!playerOk || c.slot < 0 || c.slot >= _game.taxCount(c.player)) return false;
+            _game.changeCasts(c.player, c.slot, step);
+            return true;
+        case Command::Damage: {
+            if (!playerOk) return false;
+            game::DamageSource sources[game::MAX_DAMAGE_SOURCES];
+            const int n = _game.damageSources(c.player, sources);
+            for (int i = 0; i < n; i++) {
+                if (sources[i].from == c.from && sources[i].slot == c.slot) {
+                    _game.changeCommanderDamage(c.player, c.from, c.slot, step);
+                    return true;
+                }
+            }
+            return false;
+        }
+        case Command::Partner:
+            if (!playerOk || !_game.rules().partner) return false;
+            _game.setPartner(c.player, c.value != 0);
+            _confirmPartnerOff = false;  // the tiles on screen may have moved
+            return true;
+        default: return false;
+    }
+}
+
+Shared Tracker::shared() const { return {_gameId, _inGame, _pickCount, _picked, _game}; }
+
+bool Tracker::adopt(const Shared& s) {
+    const bool isNewGame = s.gameId != _gameId;
+    const bool newDraw = !isNewGame && s.pickCount != _pickCount;
+    const bool justFinished = s.game.finished && (isNewGame || !_game.finished);
+    const bool started = s.inGame && !_inGame;
+    const bool same = !isNewGame && !newDraw && s.inGame == _inGame &&
+                      memcmp(&s.game, &_game, sizeof(_game)) == 0;
+    if (same) return false;
+
+    _gameId = s.gameId;
+    _inGame = s.inGame;
+    _game = s.game;
+    _pickCount = s.pickCount;
+    if (isNewGame) {
+        _picked = -1;
+        _pickStep = _pickSteps = 0;
+        _confirmPartnerOff = false;
+    }
+    const bool playing = _screen == Screen::Board || _screen == Screen::Details ||
+                         _screen == Screen::Picking;
+    if (!_inGame && playing) {
+        // The host is choosing the next game; offer the same choice here.
+        _step = SetupStep::Mode;
+        _screen = Screen::Setup;
+    } else if (_inGame && _screen == Screen::Setup && (isNewGame || started)) {
+        _screen = Screen::Board;
+    } else if (isNewGame && (_screen == Screen::Details || _screen == Screen::Picking)) {
+        _screen = Screen::Board;
+    } else if (_screen == Screen::Details && _selected >= _game.count) {
+        _screen = Screen::Board;
+    }
+    if (justFinished && _inGame &&
+        (_screen == Screen::Board || _screen == Screen::Details || _screen == Screen::EndGame)) {
+        _screen = Screen::Result;
+    } else if (!_game.finished && (_screen == Screen::Result || _screen == Screen::EndGame) &&
+               isNewGame) {
+        _screen = Screen::Board;
+    }
+    if (newDraw && s.picked >= 0 && _inGame) animatePick(s.picked);
+    return true;
+}
+
+bool Tracker::tick(uint32_t nowMs) {
+    if (_screen != Screen::Picking || _pickStep >= _pickSteps) return false;
+    if (static_cast<int32_t>(nowMs - _nextStepMs) < 0) return false;
+    _pickStep++;
+    // Count backwards from the winner so the last step lands on them.
+    const int behind = (_pickSteps - _pickStep) % _game.count;
+    _highlight = (_picked + _game.count - behind) % _game.count;
+    _nextStepMs = nowMs + 60 + 240u * _pickStep * _pickStep / (_pickSteps * _pickSteps);
+    return true;
+}
+
+// ---------------------------------------------------------------- taps
+
+// The button along the bottom of the setup screens: join info or back.
+static constexpr int FOOT_X = 70, FOOT_W = 180;
+// On the mode screen: phones, linked boards and settings.
+static constexpr int THIRD_W = 100;
+static constexpr int thirdX(int i) { return 6 + i * (THIRD_W + 4); }
+
+static const char* const NUMBERS[] = {"0", "1", "2", "3", "4", "5", "6"};
+static const char* const LIFE_NOTES[game::FORMAT_COUNT] = {"40 life", "20 life", "25 or 30 life",
+                                                           "20 life", "30 life, teams"};
+static const char* const MODE_TITLES[game::FORMAT_COUNT] = {"COMMANDER", "STANDARD", "BRAWL",
+                                                            "OATHBREAKER", "2-HEAD GIANT"};
+static constexpr int SOLO_CHOICE = game::FORMAT_COUNT;
+
+// The buttons for the current setup step. Drawing and tapping both use this.
+int Tracker::setupChoices(Choice* out) const {
+    int n = 0;
+    const auto gridCell = [](int i, int top, int height) {
+        return Rect{6 + i % 2 * 158, top + i / 2 * (height + 6), 150, height};
+    };
+    const auto numbers = [&](int first, int last) {
+        const int total = last - first + 1;
+        const int left = (SCREEN_W - (total * 46 + (total - 1) * 6)) / 2;
+        for (int v = first; v <= last; v++) {
+            out[n] = {{left + n * 52, 100, 46, 70}, NUMBERS[v], nullptr, v, PLAYER_COLORS[n]};
+            n++;
+        }
+    };
+    switch (_step) {
+        case SetupStep::Mode:
+            for (int f = 0; f < game::FORMAT_COUNT; f++) {
+                out[n] = {gridCell(n, 36, 50), MODE_TITLES[f], LIFE_NOTES[f], f, PLAYER_COLORS[f]};
+                n++;
+            }
+            out[n] = {gridCell(n, 36, 50), "SOLO", "just your counters", SOLO_CHOICE,
+                      PLAYER_COLORS[5]};
+            n++;
+            break;
+        case SetupStep::Seats:
+            numbers(game::MIN_PLAYERS, game::rulesFor(_setupFormat).maxSeats);
+            break;
+        case SetupStep::SoloFormat:
+            for (int f = 0; f < game::FORMAT_COUNT; f++) {
+                if (game::rulesFor(f).teams) continue;
+                out[n] = {gridCell(n, 56, 62), MODE_TITLES[f], LIFE_NOTES[f], f, PLAYER_COLORS[f]};
+                n++;
+            }
+            break;
+        case SetupStep::SoloCount:
+            numbers(1, game::maxSoloOpponents(_setupFormat));
+            break;
+    }
+    return n;
+}
+
+void Tracker::openSetup() {
+    // A joined board leaves the host's game running until a new one is chosen.
+    if (!joined()) _inGame = false;
+    _step = SetupStep::Mode;
+    _screen = Screen::Setup;
+}
+
+void Tracker::choose(int value) {
+    int format = _setupFormat, seats = 1, opponents = 0;
+    switch (_step) {
+        case SetupStep::Mode:
+            if (value == SOLO_CHOICE) {
+                _step = SetupStep::SoloFormat;
+            } else {
+                _setupFormat = value;
+                _step = SetupStep::Seats;
+            }
+            return;
+        case SetupStep::Seats: seats = value; break;
+        case SetupStep::SoloFormat:
+            _setupFormat = format = value;
+            if (game::maxSoloOpponents(value)) {
+                _step = SetupStep::SoloCount;
+                return;
+            }
+            break;
+        case SetupStep::SoloCount: opponents = value; break;
+    }
+    submit({Command::NewGame, 0, opponents, format, seats, 0});
+    _step = SetupStep::Mode;
+    if (_inGame) _screen = Screen::Board;
+}
+
+void Tracker::setupBack() {
+    _step = _step == SetupStep::SoloCount ? SetupStep::SoloFormat : SetupStep::Mode;
+}
+
+void Tracker::tapSetup(int x, int y) {
+    if (_step == SetupStep::Mode) {
+        const Screen targets[] = {Screen::Phones, Screen::Link, Screen::Settings};
+        for (int i = 0; i < 3; i++) {
+            if (Rect{thirdX(i), FOOT_Y, THIRD_W, FOOT_H}.contains(x, y)) {
+                _confirming = -1;
+                _screen = targets[i];
+                return;
+            }
+        }
+    } else if (Rect{FOOT_X, FOOT_Y, FOOT_W, FOOT_H}.contains(x, y)) {
+        setupBack();
+        return;
+    }
+    Choice choices[MAX_CHOICES];
+    const int n = setupChoices(choices);
+    for (int i = 0; i < n; i++) {
+        if (choices[i].r.contains(x, y)) {
+            choose(choices[i].value);
+            return;
+        }
+    }
+}
+
+void Tracker::tapBoard(int x, int y) {
+    if (onMenuButton(x, y)) {
+        _confirming = -1;
+        if (awaitingResult()) openEndGame();
+        else _screen = Screen::Menu;
+        return;
+    }
+    if (_game.finished) {
+        _screen = Screen::Result;
+        return;
+    }
+    if (adjustLife(x, y, 1)) return;
+    // A swipe up from the black bar opens details. A tap on it only does
+    // something for the player whose turn it is: it ends the turn.
+    if (barAt(x, y) >= 0 && barAt(x, y) == _game.turn) {
+        submit({Command::NextTurn, 0, 0, 0, 0, 0});
+    }
+}
+
+int Tracker::barAt(int x, int y) const {
+    const int i = seatAt(x, y);
+    if (i < 0) return -1;
+    const Seat s = seat(i);
+    int lx = x - s.area.x, ly = y - s.area.y;
+    if (s.flipped) flipPoint(s.area.w, s.area.h, lx, ly);
+    return ly >= s.area.h - STRIP_H ? i : -1;
+}
+
+// One tile per opposing commander, then poison, the partner switch and the
+// player's own taxes, as far as the game mode uses them. The switch comes before
+// the tax tiles so it doesn't move when tapped.
+Tracker::Grid Tracker::detailGrid() const {
+    Grid g{};
+    game::DamageSource sources[game::MAX_DAMAGE_SOURCES];
+    const int damage = _game.damageSources(_selected, sources);
+    for (int i = 0; i < damage; i++) {
+        g.tiles[g.count++] = {Tile::Damage, sources[i].from, sources[i].slot};
+    }
+    g.tiles[g.count++] = {Tile::Poison, 0, 0};
+    if (_game.rules().partner) g.tiles[g.count++] = {Tile::Partner, 0, 0};
+    for (int slot = 0; slot < _game.taxCount(_selected); slot++) {
+        g.tiles[g.count++] = {Tile::Tax, 0, slot};
+    }
+    g.columns = g.count <= 12 ? 4 : 5;
+    g.tileW = SCREEN_W / g.columns;
+    g.tileH = (SCREEN_H - HEADER_H) / (g.count <= 8 ? 2 : 3);
+    return g;
+}
+
+void Tracker::tapDetails(int x, int y) {
+    if (seat(_selected).flipped) flipPoint(SCREEN_W, SCREEN_H, x, y);
+
+    if (y < HEADER_H) {
+        if (TURN_BUTTON.contains(x, y) && !_game.finished) {
+            submit({Command::SetTurn, _selected, 0, 0, 0, 0});
+            _screen = Screen::Board;
+        } else if (DECK_BUTTON.contains(x, y) && !joined() && !_game.finished) {
+            _page = 0;
+            _screen = Screen::DeckPick;
+        } else if (DONE_BUTTON.contains(x, y)) {
+            _screen = Screen::Board;
+        }
+        return;
+    }
+    const Grid g = detailGrid();
+    const int column = x / g.tileW;
+    const int index = (y - HEADER_H) / g.tileH * g.columns + column;
+    if (column >= g.columns || index >= g.count) return;
+
+    const Tile& t = g.tiles[index];
+    const int delta = (x % g.tileW) < g.tileW / 2 ? -1 : 1;
+    const bool confirmed = _confirmPartnerOff;
+    _confirmPartnerOff = false;
+    switch (t.kind) {
+        case Tile::Damage:
+            submit({Command::Damage, _selected, t.from, t.slot, delta, 0});
+            break;
+        case Tile::Poison: submit({Command::Poison, _selected, 0, 0, delta, 0}); break;
+        case Tile::Tax: submit({Command::Cast, _selected, 0, t.slot, delta, 0}); break;
+        case Tile::Partner: {
+            const bool on = _game.players[_selected].partner;
+            // Erasing recorded damage or tax needs a second tap.
+            if (on && !confirmed && _game.secondCommanderUsed(_selected)) {
+                _confirmPartnerOff = true;
+            } else {
+                submit({Command::Partner, _selected, 0, 0, on ? 0 : 1, 0});
+            }
+            break;
+        }
+    }
+}
+
+enum MenuItem {
+    MENU_BACK,
+    MENU_LOG,
+    MENU_PICK,
+    MENU_END,
+    MENU_PHONES,
+    MENU_LINK,
+    MENU_SETTINGS,
+    MENU_POWER,
+    MENU_RESET,
+    MENU_NEW,
+    MENU_ITEMS
+};
+static const char* const MENU_LABELS[MENU_ITEMS] = {
+    "BACK TO GAME", "LOG & GAMES", "PICK FIRST", "END GAME",   "PHONES",
+    "LINK BOARDS",  "SETTINGS",    "POWER OFF",  "RESET GAME", "NEW GAME"};
+
+Tracker::Rect Tracker::menuItem(int item) const {
+    return {10 + item % 2 * 153, 4 + item / 2 * 47, 147, 41};
+}
+
+void Tracker::tapMenu(int x, int y) {
+    for (int i = 0; i < MENU_ITEMS; i++) {
+        if (!menuItem(i).contains(x, y)) continue;
+        // Anything that ends the game or turns the board off needs a second tap.
+        const bool risky = i == MENU_POWER || i == MENU_RESET || i == MENU_NEW;
+        if (risky && _confirming != i) {
+            _confirming = i;
+            return;
+        }
+        _confirming = -1;
+        switch (i) {
+            case MENU_BACK: _screen = Screen::Board; break;
+            case MENU_LOG:
+                _page = 0;
+                _screen = Screen::Log;
+                break;
+            case MENU_PICK:
+                if (_game.solo() || _game.finished) break;
+                _screen = Screen::Board;
+                submit({Command::PickFirst, 0, 0, 0, 0, 0});
+                break;
+            case MENU_END: openEndGame(); break;
+            case MENU_PHONES: _screen = Screen::Phones; break;
+            case MENU_LINK: _screen = Screen::Link; break;
+            case MENU_SETTINGS: _screen = Screen::Settings; break;
+            case MENU_POWER: requestPowerOff(); break;
+            case MENU_RESET:
+                _screen = Screen::Board;
+                submit({Command::Reset, 0, 0, 0, 0, 0});
+                break;
+            case MENU_NEW: openSetup(); break;
+        }
+        return;
+    }
+}
+
+// ---------------------------------------------------------------- settings
+
+static constexpr int SETTINGS_POWER = settings::ITEM_COUNT;  // confirm id
+
+Tracker::Rect Tracker::settingRow(int item) const { return {10, 30 + item * 34, 300, 31}; }
+
+static constexpr int POWER_X = 6, SETTINGS_BACK_X = 164, SETTINGS_FOOT_W = 150;
+
+void Tracker::tapSettings(int x, int y) {
+    for (int i = 0; i < settings::ITEM_COUNT; i++) {
+        if (settingRow(i).contains(x, y)) {
+            _config.next(i);
+            _confirming = -1;
+            return;
+        }
+    }
+    if (Rect{POWER_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}.contains(x, y)) {
+        if (_confirming == SETTINGS_POWER) requestPowerOff();
+        else _confirming = SETTINGS_POWER;
+        return;
+    }
+    if (Rect{SETTINGS_BACK_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}.contains(x, y)) {
+        _confirming = -1;
+        leaveSideScreen();
+    }
+}
+
+void Tracker::drawSettings() {
+    _frame.setTextColor(WHITE);
+    _frame.setFont(&fonts::FreeSansBold9pt7b);
+    if (_config.lowPower()) {
+        _frame.setTextColor(YELLOW);
+        _frame.drawString("LOW POWER: PHONE WI-FI OFF", SCREEN_W / 2, 14);
+    } else {
+        _frame.drawString("SETTINGS", SCREEN_W / 2, 14);
+    }
+    for (int i = 0; i < settings::ITEM_COUNT; i++) {
+        const Rect r = settingRow(i);
+        const bool highlight = i == settings::LowPower && _config.lowPower();
+        _frame.fillRoundRect(r.x, r.y, r.w, r.h, 6, highlight ? 0x1F6B3Au : GREY);
+        _frame.setFont(&fonts::FreeSans9pt7b);
+        _frame.setTextColor(WHITE);
+        _frame.setTextDatum(lgfx::middle_left);
+        _frame.drawString(settings::option(i).title, r.x + 10, r.y + r.h / 2);
+        _frame.setFont(&fonts::FreeSansBold9pt7b);
+        _frame.setTextColor(YELLOW);
+        _frame.setTextDatum(lgfx::middle_right);
+        _frame.drawString(_config.name(i), r.x + r.w - 10, r.y + r.h / 2);
+        _frame.setTextDatum(lgfx::middle_center);
+    }
+    if (!_config.lowPower()) drawBattery(_frame, 262, 5);
+    const bool confirm = _confirming == SETTINGS_POWER;
+    _frame.setFont(&fonts::FreeSansBold9pt7b);
+    button(_frame, {POWER_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}, confirm ? "CONFIRM OFF" : "POWER OFF",
+           confirm ? 0xA02020u : GREY);
+    button(_frame, {SETTINGS_BACK_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}, "BACK", GREY);
+}
+
+void Tracker::leaveSideScreen() { _screen = _inGame ? Screen::Board : Screen::Setup; }
+
+// ---------------------------------------------------------------- link screen
+
+enum LinkAction { HOST_TABLE = 1, FIND_TABLE, CHANGE_VIEW, STOP_LINK, LINK_BACK, JOIN_FIRST = 10 };
+
+int Tracker::linkButtons(LinkButton* out) const {
+    int n = 0;
+    const auto add = [&](Rect r, const char* text, int action, uint32_t color) {
+        out[n].r = r;
+        snprintf(out[n].text, sizeof(out[n].text), "%s", text);
+        out[n].action = action;
+        out[n].color = color;
+        n++;
+    };
+    const Rect back{FOOT_X, FOOT_Y, FOOT_W, FOOT_H};
+    const LinkStatus* s = _link ? &_link->status() : nullptr;
+    if (!s || !s->available) {
+        add(back, "BACK", LINK_BACK, GREY);
+        return n;
+    }
+    // Which player this board shows. Cycles through the table and each player.
+    char viewText[28] = "SHOWS: WHOLE TABLE";
+    if (_view >= 0) {
+        snprintf(viewText, sizeof(viewText),
+                 _game.rules().teams ? "SHOWS: TEAM %d" : "SHOWS: PLAYER %d", _view + 1);
+    }
+    switch (s->role) {
+        case LinkStatus::Off:
+            add({30, 82, 260, 40}, "HOST A TABLE", HOST_TABLE, PLAYER_COLORS[1]);
+            add({30, 128, 260, 40}, "JOIN A TABLE", FIND_TABLE, PLAYER_COLORS[2]);
+            break;
+        case LinkStatus::Searching:
+            for (int i = 0; i < s->foundCount && i < 3; i++) {
+                char text[28];
+                snprintf(text, sizeof(text), "JOIN TABLE %04X", s->found[i]);
+                add({30, 68 + i * 42, 260, 36}, text, JOIN_FIRST + i, PLAYER_COLORS[2]);
+            }
+            add({FOOT_X, 164, FOOT_W, 32}, "CANCEL", STOP_LINK, GREY);
+            break;
+        case LinkStatus::Host:
+        case LinkStatus::Client:
+            add({30, 116, 260, 38}, viewText, CHANGE_VIEW, PLAYER_COLORS[3]);
+            add({30, 160, 260, 36}, s->role == LinkStatus::Host ? "STOP HOSTING" : "LEAVE TABLE",
+                STOP_LINK, GREY);
+            break;
+    }
+    add(back, "BACK", LINK_BACK, GREY);
+    return n;
+}
+
+void Tracker::tapLink(int x, int y) {
+    LinkButton buttons[MAX_LINK_BUTTONS];
+    const int n = linkButtons(buttons);
+    for (int i = 0; i < n; i++) {
+        if (!buttons[i].r.contains(x, y)) continue;
+        const int action = buttons[i].action;
+        if (action == LINK_BACK) {
+            leaveSideScreen();
+        } else if (action == HOST_TABLE) {
+            _link->host();
+        } else if (action == FIND_TABLE) {
+            _link->search();
+        } else if (action == STOP_LINK) {
+            _link->leave();
+        } else if (action == CHANGE_VIEW) {
+            // -1 (table), then each player in turn.
+            const int players = _inGame && !_game.solo() ? _game.count : game::MAX_PLAYERS;
+            _view = _view + 1 < players ? _view + 1 : -1;
+        } else if (action >= JOIN_FIRST && action - JOIN_FIRST < _link->status().foundCount) {
+            _link->join(_link->status().found[action - JOIN_FIRST]);
+        }
+        return;
+    }
+}
+
+void Tracker::drawLink() {
+    _frame.setTextColor(WHITE);
+    _frame.setFont(&fonts::FreeSansBold12pt7b);
+    _frame.drawString("LINK BOARDS", SCREEN_W / 2, 18);
+
+    const auto line = [&](const char* text, int y, uint32_t color, bool big = false) {
+        if (big) _frame.setFont(&fonts::FreeSans9pt7b);
+        else _frame.setFont(&fonts::Font2);
+        _frame.setTextColor(color);
+        _frame.drawString(text, SCREEN_W / 2, y);
+    };
+    const LinkStatus* s = _link ? &_link->status() : nullptr;
+    char text[48];
+    if (!s || !s->available) {
+        line("Bluetooth could not start", 100, RED, true);
+    } else if (s->role == LinkStatus::Off) {
+        snprintf(text, sizeof(text), "This board is %04X", s->myId);
+        line(text, 46, 0xA0A0A0u);
+        line(s->notice, 64, RED);
+    } else if (s->role == LinkStatus::Searching) {
+        line(s->foundCount ? "Tap the table to join" : "Looking for tables...", 42, YELLOW, true);
+        line("The host must have this screen open", 56, 0xA0A0A0u);
+    } else if (s->role == LinkStatus::Host) {
+        snprintf(text, sizeof(text), "Hosting TABLE %04X", s->myId);
+        line(text, 46, YELLOW, true);
+        snprintf(text, sizeof(text), "Boards joined: %d of %d", s->boards, MAX_LINKED);
+        line(text, 70, WHITE, true);
+        line("New boards can join while this is open", 96, 0xA0A0A0u);
+    } else {
+        snprintf(text, sizeof(text), "Joined TABLE %04X", s->hostId);
+        line(text, 46, YELLOW, true);
+        line(s->connected ? "Connected" : "Connecting...", 70, s->connected ? WHITE : RED, true);
+        line("This board shows the host's game", 96, 0xA0A0A0u);
+    }
+
+    LinkButton buttons[MAX_LINK_BUTTONS];
+    const int n = linkButtons(buttons);
+    _frame.setFont(&fonts::FreeSansBold9pt7b);
+    for (int i = 0; i < n; i++) button(_frame, buttons[i].r, buttons[i].text, buttons[i].color);
+}
+
+void Tracker::startPicking() {
+    _pickCount++;
+    animatePick(_game.pickPlayer(esp_random()));
+}
+
+void Tracker::animatePick(int winner) {
+    _picked = winner;
+    _highlight = -1;
+    _pickStep = 0;
+    _pickSteps = _game.count * 4;
+    _nextStepMs = millis();
+    _screen = Screen::Picking;
+}
+
+// ---------------------------------------------------------------- drawing
+
+void Tracker::button(LovyanGFX& g, const Rect& r, const char* label, uint32_t color) {
+    g.fillRoundRect(r.x, r.y, r.w, r.h, 8, color);
+    g.drawRoundRect(r.x, r.y, r.w, r.h, 8, WHITE);
+    g.setTextColor(WHITE);
+    g.drawString(label, r.x + r.w / 2, r.y + r.h / 2);
+}
+
+void Tracker::draw() {
+    _frame.fillScreen(BLACK);
+    _frame.setTextDatum(lgfx::middle_center);
+    _frame.setTextSize(1);
+    switch (_screen) {
+        case Screen::Setup: drawSetup(); break;
+        case Screen::Board:
+        case Screen::Picking: drawBoard(); break;
+        case Screen::Details: drawDetails(); break;
+        case Screen::Menu: drawMenu(); break;
+        case Screen::Phones: drawPhones(); break;
+        case Screen::Link: drawLink(); break;
+        case Screen::Settings: drawSettings(); break;
+        case Screen::EndGame: drawEndGame(); break;
+        case Screen::Result: drawResult(); break;
+        case Screen::Log: drawLog(); break;
+        case Screen::Games: drawGames(); break;
+        case Screen::DeckPick: drawDeckPick(); break;
+        case Screen::PoweringOff:
+            _frame.setTextColor(WHITE);
+            _frame.setFont(&fonts::FreeSansBold12pt7b);
+            _frame.drawString("POWERING OFF", SCREEN_W / 2, 90);
+            _frame.setFont(&fonts::FreeSans9pt7b);
+            _frame.drawString("Your game is saved.", SCREEN_W / 2, 132);
+            _frame.drawString("Triple-tap the screen to turn it on.", SCREEN_W / 2, 158);
+            break;
+    }
+    // A joined board that has lost its host can't change anything.
+    if (joined() && !_link->status().connected &&
+        (_screen == Screen::Board || _screen == Screen::Details || _screen == Screen::Setup)) {
+        _frame.fillRect(70, 0, 180, 18, 0xA02020u);
+        _frame.setFont(&fonts::Font2);
+        _frame.setTextColor(WHITE);
+        _frame.drawString("LOOKING FOR HOST...", SCREEN_W / 2, 9);
+    }
+}
+
+void Tracker::drawSetup() {
+    const bool mode = _step == SetupStep::Mode;
+    _frame.setTextColor(WHITE);
+    _frame.setFont(&fonts::FreeSansBold12pt7b);
+    const char* heading = "CHOOSE A MODE";
+    if (_step == SetupStep::SoloFormat) heading = "SOLO TRACKER";
+    if (_step == SetupStep::Seats || _step == SetupStep::SoloCount) {
+        heading = game::rulesFor(_setupFormat).name;
+    }
+    _frame.drawString(heading, SCREEN_W / 2, 18);
+
+    if (_step != SetupStep::Mode) {
+        const char* question = "Which format?";
+        const char* note = nullptr;
+        if (_step == SetupStep::Seats) {
+            const bool teams = game::rulesFor(_setupFormat).teams;
+            question = teams ? "How many teams?" : "How many players?";
+        } else if (_step == SetupStep::SoloCount) {
+            const bool commander = _setupFormat == game::Commander;
+            question = commander ? "Opposing commanders?" : "How many opponents?";
+            note = commander ? "A partner pair counts as 2" : "1 opponent: 25 life, more: 30";
+        }
+        _frame.setFont(&fonts::FreeSans9pt7b);
+        _frame.drawString(question, SCREEN_W / 2, note ? 56 : (_step == SetupStep::Seats ? 66 : 42));
+        if (note) {
+            _frame.setFont(&fonts::Font2);
+            _frame.setTextColor(0xA0A0A0u);
+            _frame.drawString(note, SCREEN_W / 2, 80);
+        }
+    }
+
+    drawBattery(_frame, 2, 1);
+    _frame.setTextDatum(lgfx::middle_center);
+
+    Choice choices[MAX_CHOICES];
+    const int n = setupChoices(choices);
+    for (int i = 0; i < n; i++) {
+        const Choice& ch = choices[i];
+        _frame.fillRoundRect(ch.r.x, ch.r.y, ch.r.w, ch.r.h, 8, ch.color);
+        _frame.drawRoundRect(ch.r.x, ch.r.y, ch.r.w, ch.r.h, 8, WHITE);
+        _frame.setTextColor(WHITE);
+        const int cx = ch.r.x + ch.r.w / 2, cy = ch.r.y + ch.r.h / 2;
+        if (ch.note) {
+            _frame.setFont(&fonts::FreeSansBold9pt7b);
+            _frame.drawString(ch.title, cx, cy - 8);
+            _frame.setFont(&fonts::Font2);
+            _frame.drawString(ch.note, cx, cy + 12);
+        } else {
+            _frame.setFont(&fonts::FreeSansBold18pt7b);
+            _frame.drawString(ch.title, cx, cy);
+        }
+    }
+
+    _frame.setFont(&fonts::FreeSans9pt7b);
+    if (mode) {
+        const char* const labels[] = {"PHONES", "LINK", "SETTINGS"};
+        for (int i = 0; i < 3; i++) {
+            button(_frame, {thirdX(i), FOOT_Y, THIRD_W, FOOT_H}, labels[i], GREY);
+        }
+    } else {
+        button(_frame, {FOOT_X, FOOT_Y, FOOT_W, FOOT_H}, "BACK", GREY);
+    }
+}
+
+void Tracker::drawBoard() {
+    for (int i = 0; i < _game.count; i++) {
+        if (viewSeat() < 0 || viewSeat() == i) drawPanel(i);
+    }
+    if (_screen == Screen::Board) drawCenter();
+}
+
+void Tracker::drawCenter() {
+    const Rect menu = menuButton();
+    const int cx = menu.x + MENU_R, cy = menu.y + MENU_R;
+    if (awaitingResult()) {
+        const int x = fullScreen() ? SCREEN_W - 118 : cx - 56;
+        _frame.fillRoundRect(x, cy - 16, 112, 32, 16, YELLOW);
+        _frame.setFont(&fonts::FreeSansBold9pt7b);
+        _frame.setTextColor(BLACK);
+        _frame.drawString("END GAME?", x + 56, cy);
+    } else {
+        _frame.fillCircle(cx, cy, MENU_R, BLACK);
+        _frame.drawCircle(cx, cy, MENU_R, WHITE);
+        if (_game.round > 0) {
+            _frame.setFont(&fonts::Font0);  // small enough to fit the circle
+            _frame.setTextColor(0xA0A0A0u);
+            _frame.drawString("ROUND", cx, cy - 9);
+            _frame.setFont(&fonts::FreeSansBold9pt7b);
+            _frame.setTextColor(WHITE);
+            _frame.drawString(String(_game.round), cx, cy + 8);
+        } else {
+            for (int dy = -6; dy <= 6; dy += 6) {
+                _frame.fillRect(cx - 8, cy + dy - 1, 17, 2, WHITE);
+            }
+        }
+    }
+    // The left end of the middle line is clear of every panel's contents.
+    if (fullScreen()) drawBattery(_frame, 4, 4);
+    else drawBattery(_frame, 2, SCREEN_H / 2 - 8);
+}
+
+// Each panel is drawn upright in its own canvas, rotated for top-row players.
+void Tracker::drawPanel(int player) {
+    const Seat s = seat(player);
+    const int w = s.area.w, h = s.area.h;
+    const game::Player& p = _game.players[player];
+    const char* out = _game.outReason(player);
+    const bool picking = _screen == Screen::Picking;
+    // A board showing one player stays lit and names whoever is highlighted.
+    const bool alone = viewSeat() >= 0;
+    const bool lit = picking && (alone || _highlight == player);
+    const bool winner = lit && _pickStep >= _pickSteps;
+
+    LGFX_Sprite panel(&_frame);
+    panel.setPsram(true);
+    panel.setColorDepth(16);
+    if (!panel.createSprite(w, h)) return;
+    if (s.flipped) panel.setRotation(2);
+
+    uint32_t bg = out ? GREY : PLAYER_COLORS[player];
+    if (picking && !lit) bg = GREY;
+    if (lit) bg = PLAYER_COLORS[player];
+    const bool active = !picking && _game.turn == player && !_game.finished && !_game.solo();
+    const bool champion = _game.finished && _game.winner == player;
+    if (_game.finished && !champion) bg = GREY;
+    panel.fillScreen(bg);
+    panel.drawRect(0, 0, w, h, BLACK);
+    panel.drawRect(1, 1, w - 2, h - 2, lit ? YELLOW : BLACK);
+    if (lit) panel.drawRect(2, 2, w - 4, h - 4, YELLOW);
+    if (active || champion) {
+        for (int t = 0; t < 4; t++) panel.drawRect(t, t, w - 2 * t, h - 2 * t, YELLOW);
+    }
+    panel.setTextDatum(lgfx::middle_center);
+
+    const int middle = (h - STRIP_H) / 2 + 5;
+    const bool wide = w >= 150;
+    panel.setTextColor(WHITE);
+    if (picking && alone && _highlight >= 0) {
+        char who[12];
+        _game.playerName(_highlight, who, sizeof(who));
+        String text = who;
+        if (winner) text = _highlight == player ? String("YOU GO FIRST") : text + " GOES FIRST";
+        panel.setFont(&fonts::FreeSansBold18pt7b);
+        panel.setTextColor(YELLOW);
+        panel.drawString(text, w / 2, middle);
+    } else if (winner) {
+        panel.setFont(&fonts::FreeSansBold12pt7b);
+        panel.setTextColor(YELLOW);
+        panel.drawString(panel.textWidth("YOU GO FIRST") <= w - 12 ? "YOU GO FIRST" : "FIRST!",
+                         w / 2, middle);
+    } else {
+        panel.setFont(wide ? &fonts::FreeSansBold24pt7b : &fonts::FreeSansBold18pt7b);
+        float scale = wide && w >= 300 ? 1.4f : 1.0f;
+        if (fullScreen()) scale = 2.0f;
+        panel.setTextSize(scale);
+        panel.drawString(String(p.life), w / 2, middle);
+        panel.setTextSize(1);
+        panel.setFont(&fonts::FreeSansBold18pt7b);
+        panel.setTextColor(0xD0D0D0u);
+        panel.drawString("-", wide ? 20 : 11, middle);
+        panel.drawString("+", w - (wide ? 20 : 11), middle);
+    }
+    if (!picking) {
+        // Near the strip: the menu button covers part of some panels' far edge.
+        panel.setFont(&fonts::Font2);
+        const int noteY = h - STRIP_H - 8;
+        if (champion) {
+            panel.setTextColor(YELLOW);
+            panel.drawString("WINNER", w / 2, noteY);
+        } else if (out) {
+            panel.setTextColor(RED);
+            panel.drawString(String("OUT: ") + out, w / 2, noteY);
+        } else if (p.deck[0]) {
+            panel.setTextColor(0xE0E0E0u);
+            panel.drawString(p.deck, w / 2, noteY);
+        }
+    }
+
+    // Black bar: name, then whichever counters this mode uses.
+    const bool myTurn = _game.turn == player && !_game.finished && !picking;
+    panel.fillRect(3, h - STRIP_H, w - 6, STRIP_H - 3, myTurn ? YELLOW : 0x181818u);
+    panel.setFont(&fonts::Font2);
+    panel.setTextColor(myTurn ? BLACK : WHITE);
+    char name[12];
+    _game.playerName(player, name, sizeof(name));
+    String taxes;
+    for (int slot = 0; slot < _game.taxCount(player); slot++) {
+        if (slot) taxes += "/";
+        taxes += String(p.tax(slot));
+    }
+    const auto describe = [&](bool named, const char* gap, const char* cmd, const char* psn,
+                              const char* tax) {
+        String text = named ? String(name) + gap : String();
+        if (_game.rules().commanderDamage) {
+            text += cmd + String(p.worstCommanderDamage()) + gap;
+        }
+        text += psn + String(p.poison);
+        if (taxes.length()) text += gap + String(tax) + taxes;
+        return text;
+    };
+    // Use the longest version that fits the panel.
+    String summary = describe(true, "   ", "CMD ", "PSN ", "TAX ");
+    if (panel.textWidth(summary) > w - 10) summary = describe(true, "  ", "C ", "P ", "T ");
+    if (panel.textWidth(summary) > w - 10) summary = describe(true, " ", "C", "P", "T");
+    if (panel.textWidth(summary) > w - 8) summary = describe(false, " ", "C", "P", "T");
+    if (myTurn) {
+        // "END TURN" comes first; add the counters when there is room.
+        String text = String("END TURN   ") + summary;
+        if (panel.textWidth(text) > w - 10) text = w >= 150 ? "TAP: END TURN" : "END TURN";
+        summary = text;
+    }
+    panel.drawString(summary, w / 2, h - 13);
+    // Chevron: swipe up from here.
+    const int tip = h - STRIP_H + 4;
+    for (int t = 0; t < 2; t++) {
+        const uint32_t chevron = myTurn ? 0x604800u : 0xA0A0A0u;
+        panel.drawLine(w / 2 - 9, tip + 5 + t, w / 2, tip + t, chevron);
+        panel.drawLine(w / 2, tip + t, w / 2 + 9, tip + 5 + t, chevron);
+    }
+
+    // pushSprite copies the pixels as stored, so the rotation is preserved.
+    panel.pushSprite(&_frame, s.area.x, s.area.y);
+}
+
+void Tracker::drawDetails() {
+    LGFX_Sprite page(&_frame);
+    page.setPsram(true);
+    page.setColorDepth(16);
+    if (!page.createSprite(SCREEN_W, SCREEN_H)) return;
+    if (seat(_selected).flipped) page.setRotation(2);
+    page.fillScreen(BLACK);
+    page.setTextDatum(lgfx::middle_center);
+
+    const game::Player& p = _game.players[_selected];
+    page.fillRect(0, 0, SCREEN_W, HEADER_H - 3, PLAYER_COLORS[_selected]);
+    page.setFont(&fonts::FreeSansBold9pt7b);
+    page.setTextColor(WHITE);
+    char name[12];
+    _game.playerName(_selected, name, sizeof(name));
+    page.drawString(String(name) + ":  " + String(p.life), 62, 12);
+    // Under it: the deck, or why this player is out.
+    page.setFont(&fonts::Font2);
+    const char* reason = _game.outReason(_selected);
+    page.setTextColor(reason ? YELLOW : WHITE);
+    page.drawString(reason ? String("OUT: ") + reason : String(p.deck), 62, 30);
+    page.setFont(&fonts::FreeSansBold9pt7b);
+    if (!_game.finished) {
+        button(page, TURN_BUTTON, "TURN", _game.turn == _selected ? 0x806000u : BLACK);
+        if (!joined()) button(page, DECK_BUTTON, "DECK", BLACK);
+    }
+    button(page, DONE_BUTTON, "DONE", BLACK);
+
+    const Grid g = detailGrid();
+    const bool tall = g.tileH >= 90;
+    const lgfx::IFont* bigFont = &fonts::FreeSansBold12pt7b;
+    if (tall) bigFont = &fonts::FreeSansBold18pt7b;
+    const int labelY = tall ? 15 : 11;
+    const int valueY = tall ? 47 : 31;
+    const int buttonY = g.tileH - (tall ? 20 : 13);
+
+    for (int i = 0; i < g.count; i++) {
+        const Tile& t = g.tiles[i];
+        const int x = i % g.columns * g.tileW, y = HEADER_H + i / g.columns * g.tileH;
+        const int cx = x + g.tileW / 2;
+
+        String label, value;
+        uint32_t color = GREY;
+        bool lethal = false;
+        switch (t.kind) {
+            case Tile::Damage: {
+                const int dmg = p.commanderDamage[t.from][t.slot];
+                char text[16];
+                _game.damageLabel({t.from, t.slot}, g.columns > 4, text, sizeof(text));
+                label = text;
+                value = String(dmg);
+                color = PLAYER_COLORS[t.from];
+                lethal = dmg >= game::LETHAL_COMMANDER_DAMAGE;
+                break;
+            }
+            case Tile::Poison:
+                label = "POISON";
+                value = String(p.poison);
+                lethal = p.poison >= _game.rules().lethalPoison;
+                break;
+            case Tile::Tax:
+                label = _game.taxLabel(_selected, t.slot);
+                value = String(p.tax(t.slot));
+                break;
+            case Tile::Partner:
+                label = _confirmPartnerOff ? "ERASE B?" : "PARTNER";
+                value = _confirmPartnerOff ? "YES" : (p.partner ? "ON" : "OFF");
+                if (_confirmPartnerOff) color = 0xA02020u;
+                break;
+        }
+
+        page.fillRoundRect(x + 2, y + 2, g.tileW - 4, g.tileH - 4, 6, color);
+        page.setFont(&fonts::Font2);
+        page.setTextColor(WHITE);
+        page.drawString(label, cx, y + labelY);
+        page.setFont(bigFont);
+        page.setTextColor(lethal ? YELLOW : WHITE);
+        page.drawString(value, cx, y + valueY);
+        page.setTextColor(WHITE);
+        if (t.kind == Tile::Partner) {
+            page.setFont(&fonts::Font2);
+            page.drawString("tap", cx, y + buttonY);
+        } else {
+            page.drawString("-", x + g.tileW / 4, y + buttonY);
+            page.drawString("+", x + g.tileW * 3 / 4, y + buttonY);
+            page.drawFastVLine(cx, y + buttonY - (tall ? 12 : 8), tall ? 24 : 16, 0x909090u);
+        }
+    }
+
+    page.pushSprite(&_frame, 0, 0);
+}
+
+void Tracker::drawMenu() {
+    _frame.setFont(&fonts::FreeSansBold9pt7b);
+    for (int i = 0; i < MENU_ITEMS; i++) {
+        if (i == MENU_PICK && (_game.solo() || _game.finished)) continue;
+        if (i == MENU_END && _game.finished) continue;
+        const bool confirm = _confirming == i;
+        button(_frame, menuItem(i), confirm ? "CONFIRM?" : MENU_LABELS[i],
+               confirm ? 0xA02020u : GREY);
+    }
+}
+
+// Escapes the characters that are special in a Wi-Fi QR code.
+static String wifiEscape(const String& text) {
+    String out;
+    for (char ch : text) {
+        if (strchr("\\;,:\"", ch)) out += '\\';
+        out += ch;
+    }
+    return out;
+}
+
+void Tracker::drawPhones() {
+    _frame.setTextColor(WHITE);
+    if (_config.lowPower()) {
+        _frame.setFont(&fonts::FreeSans12pt7b);
+        _frame.drawString("Phone Wi-Fi is off", SCREEN_W / 2, 90);
+        _frame.setFont(&fonts::FreeSans9pt7b);
+        _frame.drawString("Turn off low power mode in Settings.", SCREEN_W / 2, 132);
+        _frame.drawString("Tap screen to go back", SCREEN_W / 2, 200);
+        return;
+    }
+    if (!_ssid.length()) {
+        _frame.setFont(&fonts::FreeSans12pt7b);
+        _frame.drawString("Wi-Fi could not start", SCREEN_W / 2, SCREEN_H / 2);
+        return;
+    }
+    // Scanning this joins the network; a white border helps cameras read it.
+    const String join =
+        "WIFI:T:WPA;S:" + wifiEscape(_ssid) + ";P:" + wifiEscape(_password) + ";;";
+    _frame.fillRect(6, 38, 164, 164, WHITE);
+    _frame.qrcode(join.c_str(), 14, 46, 148, 4);
+
+    _frame.setFont(&fonts::FreeSansBold12pt7b);
+    _frame.drawString("CONNECT PHONES", SCREEN_W / 2, 18);
+
+    const int cx = 245;
+    const auto line = [&](const String& text, int y, const lgfx::IFont* font, uint32_t color) {
+        _frame.setFont(font);
+        _frame.setTextColor(color);
+        _frame.drawString(text, cx, y);
+    };
+    line("1. Scan, or join", 52, &fonts::Font2, YELLOW);
+    line(_ssid, 72, &fonts::FreeSansBold9pt7b, WHITE);
+    line("Password", 97, &fonts::Font2, WHITE);
+    line(_password, 117, &fonts::FreeSansBold12pt7b, WHITE);
+    line("2. Open in browser", 152, &fonts::Font2, YELLOW);
+    line(_url, 174, &fonts::FreeSansBold9pt7b, WHITE);
+    line("Tap screen to go back", 222, &fonts::Font2, 0xA0A0A0u);
+}
+
+}  // namespace ui
