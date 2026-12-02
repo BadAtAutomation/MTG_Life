@@ -11,8 +11,9 @@ constexpr int PAGE_JUMP = 25;
 constexpr int FOOT_X = 70, FOOT_W = 180;  // the single BACK button
 constexpr int MAX_TEXT_LINES = 64;
 constexpr int MAX_CAND = 64;    // tokens sharing one creature name
-constexpr int MAX_NAMES = 128;  // creature names under one letter
-constexpr int MAX_PT = 24;
+constexpr int MAX_NAMES = 256;  // creature names with one power/toughness
+constexpr int MAX_PT = 64;
+constexpr int PT_PER_PAGE = 16;
 
 const uint32_t HUE_COLORS[tokens::HUE_COUNT] = {0x8C8A70u, 0x1F4E8Cu, 0x3A3A3Au, 0x8C2A2Au,
                                                0x1F6B3Au, 0x8A5A12u, 0x606060u};
@@ -24,13 +25,6 @@ Tracker::Rect foot(int i) {
 }
 Tracker::Rect gridCell(int i, int columns, int cellW, int cellH, int pitchX, int pitchY) {
     return {6 + i % columns * pitchX, LIST_TOP + i / columns * pitchY, cellW, cellH};
-}
-
-// Names starting with a digit or symbol are filed under '#'.
-char letterOf(const char* name) {
-    const char c = name[0];
-    if (c >= 'a' && c <= 'z') return static_cast<char>(c - 32);
-    return c >= 'A' && c <= 'Z' ? c : '#';
 }
 
 // Sorts "1/1" before "2/2" and "10/10" last; a star counts as large.
@@ -81,25 +75,6 @@ String fitText(LovyanGFX& g, String s, int width) {
     return s + "..";
 }
 
-// The different power/toughness values among some entries, smallest first.
-int distinctPt(const tokens::Catalog& all, const int* entries, int count, const char** out) {
-    int n = 0;
-    for (int i = 0; i < count && n < MAX_PT; i++) {
-        const char* pt = all.entry(entries[i]).power;
-        bool seen = false;
-        for (int k = 0; k < n; k++) seen = seen || strcmp(out[k], pt) == 0;
-        if (!seen) out[n++] = pt;
-    }
-    for (int a = 1; a < n; a++) {
-        for (int b = a; b > 0 && ptKey(out[b]) < ptKey(out[b - 1]); b--) {
-            const char* t = out[b];
-            out[b] = out[b - 1];
-            out[b - 1] = t;
-        }
-    }
-    return n;
-}
-
 }  // namespace
 
 void Tracker::openTokens() {
@@ -139,32 +114,53 @@ int Tracker::creatureCandidates(int* out, int most) const {
     return n;
 }
 
-// The first entry of each creature name that starts with `letter`.
-int Tracker::creatureNames(int letter, int* firsts, int most) const {
+// The first entry of each creature name that has a token with the chosen power/toughness.
+int Tracker::creatureNames(int, int* firsts, int most) const {
     int n = 0;
     const int begin = _tokens->kindFirst(tokens::Creature);
     const int end = begin + _tokens->countKind(tokens::Creature);
     for (int i = begin; i < end && n < most; i++) {
         const char* name = _tokens->entry(i).name;
         if (i > begin && strcmp(name, _tokens->entry(i - 1).name) == 0) continue;
-        if (letter < 0 || letterOf(name) == letter) firsts[n++] = i;
+        for (int k = i; k < end && strcmp(_tokens->entry(k).name, name) == 0; k++) {
+            if (strcmp(_tokens->entry(k).power, _cPt) == 0) {
+                firsts[n++] = i;
+                break;
+            }
+        }
+    }
+    return n;
+}
+
+// Every power/toughness any creature has, smallest first.
+int Tracker::creaturePowers(const char** out) const {
+    int n = 0;
+    const int begin = _tokens->kindFirst(tokens::Creature);
+    const int end = begin + _tokens->countKind(tokens::Creature);
+    for (int i = begin; i < end && n < MAX_PT; i++) {
+        const char* pt = _tokens->entry(i).power;
+        bool seen = false;
+        for (int k = 0; k < n && !seen; k++) seen = strcmp(out[k], pt) == 0;
+        if (!seen) out[n++] = pt;
+    }
+    for (int a = 1; a < n; a++) {
+        for (int b = a; b > 0 && ptKey(out[b]) < ptKey(out[b - 1]); b--) {
+            const char* t = out[b];
+            out[b] = out[b - 1];
+            out[b - 1] = t;
+        }
     }
     return n;
 }
 
 Tracker::CreatureStep Tracker::creatureStep(int* cand, int* count) const {
     *count = 0;
-    if (_cLetter < 0) return CreatureStep::Letter;
+    if (!_cPt[0]) return CreatureStep::Pt;
     if (_cName < 0) return CreatureStep::Name;
     const int n = creatureCandidates(cand, MAX_CAND);
     *count = n;
     if (_tokenCard >= 0 || n <= 1) return CreatureStep::Card;
-    // More than one power/toughness, or more than one colour, left to choose?
-    for (int i = 1; i < n; i++) {
-        if (strcmp(_tokens->entry(cand[i]).power, _tokens->entry(cand[0]).power) != 0) {
-            return CreatureStep::Pt;
-        }
-    }
+    // More than one colour left to choose?
     for (int i = 1; i < n; i++) {
         if (tokens::Catalog::hueOf(_tokens->entry(cand[i])) !=
             tokens::Catalog::hueOf(_tokens->entry(cand[0]))) {
@@ -183,13 +179,12 @@ bool Tracker::backCreature() {
             _tokenCard = -1;
         } else if (_cHue >= 0) {
             _cHue = -1;
-        } else if (_cPt[0]) {
-            _cPt[0] = 0;
         } else if (_cName >= 0) {
             _cName = -1;
             _tokenTop = 0;
-        } else if (_cLetter >= 0) {
-            _cLetter = -1;
+        } else if (_cPt[0]) {
+            _cPt[0] = 0;
+            _tokenTop = 0;
         } else {
             return false;
         }
@@ -201,36 +196,14 @@ void Tracker::tapCreature(int x, int y) {
     int cand[MAX_CAND], count;
     const CreatureStep step = creatureStep(cand, &count);
     const auto back = [&]() {
-        if (!backCreature()) {
-            _tokenStep = TokenStep::Kind;
-            _cLetter = -1;
-        }
+        if (!backCreature()) _tokenStep = TokenStep::Kind;
         _tokenTop = 0;
     };
     const Rect single{FOOT_X, FOOT_Y, FOOT_W, FOOT_H};
     switch (step) {
-        case CreatureStep::Letter: {
-            if (single.contains(x, y)) {
-                _tokenStep = TokenStep::Kind;
-                return;
-            }
-            int shown = 0;
-            for (int c = 'A'; c <= 'Z' + 1; c++) {
-                const char letter = c == 'Z' + 1 ? '#' : static_cast<char>(c);
-                int firsts[1];
-                if (!creatureNames(letter, firsts, 1)) continue;
-                if (gridCell(shown, 6, 48, 36, 52, 40).contains(x, y)) {
-                    _cLetter = letter;
-                    _tokenTop = 0;
-                    return;
-                }
-                shown++;
-            }
-            break;
-        }
         case CreatureStep::Name: {
             int firsts[MAX_NAMES];
-            const int n = creatureNames(_cLetter, firsts, MAX_NAMES);
+            const int n = creatureNames(0, firsts, MAX_NAMES);
             if (foot(0).contains(x, y)) {
                 back();
             } else if (foot(1).contains(x, y)) {
@@ -244,7 +217,6 @@ void Tracker::tapCreature(int x, int y) {
                 for (int i = 0; i < ROWS && _tokenTop + i < n; i++) {
                     if (!row(i).contains(x, y)) continue;
                     _cName = firsts[_tokenTop + i];
-                    _cPt[0] = 0;
                     _cHue = -1;
                     _tokenCard = -1;
                     _tokenTop = 0;
@@ -254,16 +226,25 @@ void Tracker::tapCreature(int x, int y) {
             break;
         }
         case CreatureStep::Pt: {
-            if (single.contains(x, y)) {
-                back();
-                return;
-            }
+            // Every power/toughness, a page at a time.
             const char* values[MAX_PT];
-            const int n = distinctPt(*_tokens, cand, count, values);
-            for (int i = 0; i < n; i++) {
-                if (!gridCell(i, 4, 74, 34, 78, 40).contains(x, y)) continue;
-                snprintf(_cPt, sizeof(_cPt), "%s", values[i]);
-                return;
+            const int n = creaturePowers(values);
+            if (foot(0).contains(x, y)) {
+                back();
+            } else if (foot(1).contains(x, y)) {
+                _tokenTop = _tokenTop >= PT_PER_PAGE ? _tokenTop - PT_PER_PAGE : 0;
+            } else if (foot(2).contains(x, y)) {
+                if (_tokenTop + PT_PER_PAGE < n) _tokenTop += PT_PER_PAGE;
+            } else {
+                for (int i = 0; i < PT_PER_PAGE && _tokenTop + i < n; i++) {
+                    if (!gridCell(i, 4, 74, 34, 78, 40).contains(x, y)) continue;
+                    snprintf(_cPt, sizeof(_cPt), "%s", values[_tokenTop + i]);
+                    _cName = -1;
+                    _cHue = -1;
+                    _tokenCard = -1;
+                    _tokenTop = 0;
+                    return;
+                }
             }
             break;
         }
@@ -466,14 +447,11 @@ void Tracker::drawCreature() {
     String title = "Creature";
     const char* name = _cName >= 0 ? _tokens->entry(_cName).name : "";
     switch (step) {
-        case CreatureStep::Letter: title = "Creature: first letter"; break;
-        case CreatureStep::Name: title = String("Creatures: ") + static_cast<char>(_cLetter); break;
-        case CreatureStep::Pt: title = String(name) + ": power/toughness"; break;
-        case CreatureStep::Color:
-            title = String(name) + (_cPt[0] ? " " : "") + _cPt + ": colour";
-            break;
+        case CreatureStep::Pt: title = "Creature: power/toughness"; break;
+        case CreatureStep::Name: title = String(_cPt) + " creatures"; break;
+        case CreatureStep::Color: title = String(name) + " " + _cPt + ": colour"; break;
         case CreatureStep::Variants:
-            title = String(name) + (_cPt[0] ? " " : "") + _cPt;
+            title = String(name) + " " + _cPt;
             if (_cHue >= 0) title += String(" ") + tokens::hueName(_cHue);
             break;
         case CreatureStep::Card: title = "Creature"; break;
@@ -515,25 +493,9 @@ void Tracker::drawCreature() {
     };
 
     switch (step) {
-        case CreatureStep::Letter: {
-            int shown = 0;
-            _frame.setFont(&fonts::FreeSansBold12pt7b);
-            for (int c = 'A'; c <= 'Z' + 1; c++) {
-                const char letter = c == 'Z' + 1 ? '#' : static_cast<char>(c);
-                int firsts[1];
-                if (!creatureNames(letter, firsts, 1)) continue;
-                const Rect r = gridCell(shown++, 6, 48, 36, 52, 40);
-                _frame.fillRoundRect(r.x, r.y, r.w, r.h, 8, GREY);
-                _frame.setTextDatum(lgfx::middle_center);
-                _frame.setTextColor(WHITE);
-                _frame.drawString(String(letter), r.x + r.w / 2, r.y + r.h / 2);
-            }
-            backButton();
-            break;
-        }
         case CreatureStep::Name: {
             int firsts[MAX_NAMES];
-            const int n = creatureNames(_cLetter, firsts, MAX_NAMES);
+            const int n = creatureNames(0, firsts, MAX_NAMES);
             if (_tokenTop >= n) _tokenTop = 0;
             const int end = _tokens->kindFirst(tokens::Creature) + _tokens->countKind(tokens::Creature);
             for (int i = 0; i < ROWS && _tokenTop + i < n; i++) {
@@ -541,26 +503,34 @@ void Tracker::drawCreature() {
                 int variants = 0;
                 for (int k = first;
                      k < end && strcmp(_tokens->entry(k).name, _tokens->entry(first).name) == 0; k++) {
-                    variants++;
+                    variants += strcmp(_tokens->entry(k).power, _cPt) == 0;
                 }
-                rowText(row(i), _tokens->entry(first).name,
-                        variants > 1 ? String(variants) : String(_tokens->entry(first).power));
+                rowText(row(i), _tokens->entry(first).name, variants > 1 ? String(variants) : String(""));
             }
             pagedFoot(n);
             break;
         }
         case CreatureStep::Pt: {
             const char* values[MAX_PT];
-            const int n = distinctPt(*_tokens, cand, count, values);
+            const int n = creaturePowers(values);
             _frame.setFont(&fonts::FreeSansBold9pt7b);
-            for (int i = 0; i < n; i++) {
+            for (int i = 0; i < PT_PER_PAGE && _tokenTop + i < n; i++) {
                 const Rect r = gridCell(i, 4, 74, 34, 78, 40);
                 _frame.fillRoundRect(r.x, r.y, r.w, r.h, 8, GREY);
                 _frame.setTextDatum(lgfx::middle_center);
                 _frame.setTextColor(YELLOW);
-                _frame.drawString(values[i][0] ? values[i] : "none", r.x + r.w / 2, r.y + r.h / 2);
+                _frame.drawString(values[_tokenTop + i], r.x + r.w / 2, r.y + r.h / 2);
             }
-            backButton();
+            _frame.setFont(&fonts::Font2);
+            _frame.setTextColor(0xA0A0A0u);
+            _frame.setTextDatum(lgfx::middle_center);
+            _frame.drawString(String(_tokenTop / PT_PER_PAGE + 1) + "/" +
+                                  String((n + PT_PER_PAGE - 1) / PT_PER_PAGE),
+                              SCREEN_W - 26, 16);
+            _frame.setFont(&fonts::FreeSans9pt7b);
+            button(_frame, foot(0), "BACK", GREY);
+            button(_frame, foot(1), "PREV", GREY);
+            button(_frame, foot(2), "NEXT", GREY);
             break;
         }
         case CreatureStep::Color: {
@@ -588,7 +558,7 @@ void Tracker::drawCreature() {
             for (int i = 0; i < ROWS && _tokenTop + i < count; i++) {
                 const tokens::Entry& e = _tokens->entry(cand[_tokenTop + i]);
                 // Without rules text, the type line is what tells them apart.
-                String text = e.text[0] ? String(e.text) : String(e.type);
+                String text = e.text[0] ? String(e.text) : String(strncmp(e.type, "Token ", 6) == 0 ? e.type + 6 : e.type);
                 text.replace('\n', ' ');
                 rowText(row(i), text, e.power);
             }

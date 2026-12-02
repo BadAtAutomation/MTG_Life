@@ -226,7 +226,8 @@ private:
     enum class CreatureStep { Letter, Name, Pt, Color, Variants, Card };
     CreatureStep creatureStep(int* cand, int* count) const;
     int creatureCandidates(int* out, int most) const;
-    int creatureNames(int letter, int* firsts, int most) const;
+    int creatureNames(int unused, int* firsts, int most) const;
+    int creaturePowers(const char** out) const;
     void tapCreature(int x, int y);
     void drawCreature();
     void drawTokenCard(int index);
