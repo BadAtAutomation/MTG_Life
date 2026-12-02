@@ -1,0 +1,928 @@
+Creature		A Mysterious Creature	Creature	2/2	You can cover a face-down creature with this reminder card. A face-down creature that was cloaked or cast with disguise has ward {2}. (Whenever that creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)
+Creature	B	Adorned Pouncer	Token Creature - Zombie Cat	4/4	Double strike
+Creature	B	Aetherborn	Token Creature - Aetherborn	*/*	
+Creature	R	Agate Instigator	Token Creature - Lizard Rogue	1/1	Whenever another creature you control enters, this creature deals 1 damage to each opponent.\n(This token's mana cost is {1}{R}.)
+Creature	W	Ajani's Pridemate	Token Creature - Cat Soldier	2/2	Whenever you gain life, put a +1/+1 counter on Ajani's Pridemate.
+Creature	R	Alien	Token Creature - Alien	1/1	Haste\nThis token attacks each combat if able.
+Creature	U	Alien	Token Creature - Alien	0/0	
+Creature	W	Alien	Token Creature - Alien	2/2	
+Creature	B	Alien Angel	Token Artifact Creature - Alien Angel	2/2	First strike, vigilance\nWhenever an opponent casts a creature spell, this permanent isn't a creature until end of turn.
+Creature	WG	Alien Insect	Token Creature - Alien Insect	1/1	Flying
+Creature	W	Alien Rhino	Token Creature - Alien Rhino	4/4	
+Creature	G	Alien Salamander	Token Creature - Alien Salamander	2/2	Islandwalk
+Creature	R	Alien Warrior	Token Creature - Alien Warrior	2/2	
+Creature	W	Ally	Token Creature - Ally	1/1	
+Creature	U	Angel	Token Creature - Angel	3/3	Flying
+Creature	W	Angel	Token Creature - Angel	*/*	
+Creature	W	Angel	Token Creature - Angel	3/3	Flying
+Creature	W	Angel	Token Creature - Angel	3/3	Flying, vigilance
+Creature	W	Angel	Token Creature - Angel	4/4	Flying
+Creature	W	Angel	Token Creature - Angel	4/4	Flying, vigilance
+Creature	W	Angel of Sanctions	Token Creature - Zombie Angel	3/4	Flying\nWhen Angel of Sanctions enters the battlefield, you may exile target nonland permanent an opponent controls until Angel of Sanctions leaves the battlefield.
+Creature	W	Angel Warrior	Token Creature - Angel Warrior	4/4	Flying
+Creature	W	Angel Warrior	Token Creature - Angel Warrior	4/4	Flying, vigilance
+Creature	WG	Angelo	Token Legendary Creature - Dog	1/1	
+Creature	W	Anointer Priest	Token Creature - Zombie Human Cleric	1/3	Whenever a creature token enters the battlefield under your control, you gain 1 life.
+Creature	G	Ape	Token Creature - Ape	3/3	
+Creature	R	Ape Villain	Token Creature - Ape Villain	3/3	Haste
+Creature	B	Arco-Flagellant	Token Creature - Human	3/1	Arco-Flagellant can't block.\nPay 3 life: Arco-Flagellant gains indestructible until end of turn.
+Creature		Artifact Zombie	Token Artifact Creature - Zombie	*/*	
+Creature	G	Ashaya, the Awoken World	Token Legendary Creature - Elemental	4/4	
+Creature	B	Assassin	Token Creature - Assassin	1/1	Deathtouch, haste
+Creature	B	Assassin	Token Creature - Assassin	1/1	Deathtouch\nWhenever this creature deals damage to a planeswalker, destroy that planeswalker.
+Creature	B	Assassin	Token Creature - Assassin	1/1	Menace (This creature can't be blocked except by two or more creatures.)
+Creature	B	Assassin	Token Creature - Assassin	1/1	Whenever this creature deals combat damage to a player, that player loses the game.
+Creature		Assembly-Worker	Token Artifact Creature - Assembly-Worker	2/2	
+Creature	B	Astartes Warrior	Token Creature - Astartes Warrior	2/2	Menace
+Creature	W	Astartes Warrior	Token Creature - Astartes Warrior	2/2	Vigilance
+Creature	W	Avacyn	Token Legendary Creature - Angel	8/8	Flying, vigilance, indestructible
+Creature	BR	Avatar	Token Creature - Avatar	3/6	Haste\nWhenever this creature attacks, it deals 3 damage to each opponent.
+Creature	W	Avatar	Token Creature - Avatar	*/*	This creature's power and toughness are each equal to your life total.
+Creature	W	Avatar	Token Creature - Avatar	4/4	Flying
+Creature	W	Aven Initiate	Token Creature - Zombie Bird Warrior	3/2	Flying
+Creature	W	Aven Wind Guide	Token Creature - Zombie Bird Warrior	2/3	Flying, vigilance\nCreature tokens you control have flying and vigilance.
+Creature	G	Badger	Token Creature - Badger	3/3	
+Creature		Ballistic Boulder	Token Artifact Creature - Construct	2/1	Flying
+Creature	R	Balloon	Token Creature - Balloon	1/1	Flying
+Creature	B	Bat	Token Creature - Bat	1/1	Flying
+Creature	B	Bat	Token Creature - Bat	1/2	Flying\n{1}{B}, Sacrifice this creature: Return an exiled card named Sengir Nosferatu to the battlefield under its owner's control.
+Creature	B	Bat	Token Creature - Bat	2/1	Flying
+Creature	G	Bear	Token Creature - Bear	2/2	
+Creature	G	Bear	Token Creature - Bear	4/4	
+Creature		Beast	Token Artifact Creature - Beast	6/6	
+Creature	B	Beast	Token Creature - Beast	3/3	Deathtouch
+Creature	G	Beast	Token Creature - Beast	3/3	
+Creature	G	Beast	Token Creature - Beast	4/2	
+Creature	G	Beast	Token Creature - Beast	4/4	
+Creature	G	Beast	Token Creature - Beast	4/4	Trample
+Creature	G	Beast	Token Creature - Beast	5/5	Trample
+Creature	RG	Beast	Token Creature - Beast	4/4	Trample
+Creature	W	Beast	Token Creature - Beast	4/4	This creature can't attack or block alone.
+Creature	WRG	Beast	Token Creature - Beast	8/8	
+Creature	U	Beau	Token Legendary Creature - Ox	*/*	This creature's power and toughness are each equal to the number of lands you control.
+Creature	U	Beeble	Token Creature - Beeble	1/1	
+Creature	B	Bird	Token Creature - Bird	1/1	Flying\nThis creature can't block.
+Creature	B	Bird	Token Creature - Bird	2/2	Flying
+Creature	G	Bird	Token Creature - Bird	2/2	Whenever a land you control enters, this token gets +1/+0 until end of turn.
+Creature	U	Bird	Token Creature - Bird	1/1	Flying
+Creature	U	Bird	Token Creature - Bird	1/1	Flying, vigilance
+Creature	U	Bird	Token Creature - Bird	1/1	Flying\nThis creature can block only creatures with flying.
+Creature	U	Bird	Token Enchantment Creature - Bird	2/2	Flying
+Creature	U	Bird	Token Creature - Bird	2/2	Flying
+Creature	W	Bird	Token Creature - Bird	1/1	Flying
+Creature	W	Bird	Token Creature - Bird	3/3	Flying
+Creature	W	Bird	Token Creature - Bird	3/3	Flying\nWhenever this creature attacks, target attacking creature gains flying until end of turn.
+Creature	W	Bird	Token Creature - Bird	3/4	Flying
+Creature	WU	Bird	Token Creature - Bird	1/1	Flying
+Creature	U	Bird Illusion	Token Creature - Bird Illusion	1/1	Flying
+Creature		Bird Soldier	Token Creature - Bird Soldier	4/4	Flying
+Creature	W	Bird Soldier	Token Creature - Bird Soldier	1/1	Flying
+Creature	UR	Blue Horror	Token Creature - Demon Horror	2/2	Whenever you cast an instant or sorcery spell, this creature deals 1 damage to any target.
+Creature	G	Boar	Token Creature - Boar	1/1	When this creature dies, create a Food token.
+Creature	G	Boar	Token Creature - Boar	2/2	
+Creature	G	Boar	Token Creature - Boar	3/1	
+Creature	G	Boar	Token Creature - Boar	3/3	
+Creature	R	Boo	Token Legendary Creature - Hamster	1/1	Trample, haste
+Creature		Borg	Token Artifact Creature - Borg	1/1	
+Creature	R	Brainiac	Token Creature - Brainiac	1/1	
+Creature	G	Bushy Bodyguard	Token Creature - Squirrel Warrior	1/1	When this creature enters, you may forage. If you do, put two +1/+1 counters on it.\n(This token's mana cost is {1}{G}.)
+Creature	G	Butterfly	Token Creature - Insect	1/1	Flying
+Creature		Cadet	Token Creature - Wizard Soldier	2/2	
+Creature	R	Carnivore	Token Creature - Beast	3/1	
+Creature	B	Cat	Token Creature - Cat	2/1	
+Creature	G	Cat	Token Creature - Cat	1/1	
+Creature	G	Cat	Token Creature - Cat	2/2	
+Creature	G	Cat	Token Creature - Cat	2/2	Haste
+Creature	W	Cat	Token Creature - Cat	1/1	
+Creature	W	Cat	Token Creature - Cat	1/1	Lifelink (Damage dealt by this creature also causes you to gain that much life.)
+Creature	W	Cat	Token Creature - Cat	2/2	
+Creature	W	Cat	Token Creature - Cat	2/2	Flying
+Creature	W	Cat Beast	Token Creature - Cat Beast	2/2	
+Creature	W	Cat Bird	Token Creature - Cat Bird	1/1	Flying
+Creature	BRG	Cat Dragon	Token Creature - Cat Dragon	3/3	Flying
+Creature	W	Cat Soldier	Token Creature - Cat Soldier	1/1	Vigilance
+Creature	G	Cat Warrior	Token Creature - Cat Warrior	2/2	Forestwalk
+Creature	W	Cat Warrior	Token Creature - Cat Warrior	2/1	
+Creature	G	Centaur	Token Enchantment Creature - Centaur	3/3	
+Creature	G	Centaur	Token Creature - Centaur	3/3	
+Creature	G	Centaur	Token Creature - Centaur	3/3	Protection from black
+Creature	B	Champion of Wits	Token Creature - Zombie Naga Wizard	4/4	When Champion of Wits enters the battlefield, you may draw cards equal to its power. If you do, discard two cards.
+Creature	B	Champion of Wits	Token Creature - Zombie Snake Wizard	4/4	When this token enters, you may draw cards equal to its power. If you do, discard two cards.
+Creature	B	Cherubael	Token Legendary Creature - Demon	4/4	Flying
+Creature	W	Citizen	Token Creature - Citizen	1/1	
+Creature	WG	Citizen	Token Creature - Citizen	1/1	
+Creature	WUBRG	Citizen	Token Creature - Citizen	2/2	This creature is all colors.
+Creature	B	Cleric	Token Creature - Cleric	0/1	
+Creature	W	Cleric	Token Enchantment Creature - Cleric	2/1	
+Creature	WB	Cleric	Token Creature - Cleric	1/1	{3}{W}{B}{B}, {T}, Sacrifice this creature: Return a card named Deathpact Angel from your graveyard to the battlefield.
+Creature	U	Cloud Sprite	Token Creature - Faerie	1/1	Flying\nCloud Sprite can block only creatures with flying.
+Creature	W	Clown Robot	Token Artifact Creature - Clown Robot	1/1	
+Creature		Construct	Token Artifact Creature - Construct	*/*	
+Creature		Construct	Token Artifact Creature - Construct	0/0	This creature gets +1/+1 for each artifact you control.
+Creature		Construct	Token Artifact Creature - Construct	1/1	
+Creature		Construct	Token Artifact Creature - Construct	1/1	Defender
+Creature		Construct	Token Artifact Creature - Construct	2/2	
+Creature		Construct	Token Artifact Creature - Construct	4/4	
+Creature		Construct	Token Artifact Creature - Construct	4/4	Flying, haste
+Creature		Construct	Token Artifact Creature - Construct	6/12	Trample
+Creature	R	Construct	Token Artifact Creature - Construct	3/1	Haste
+Creature	U	Contortionist	Token Creature - Octopus Performer	4/4	At the beginning of your upkeep, you may fold this token in half.
+Creature	B	Cordyceps Infected	Token Creature - Fungus Zombie	1/1	
+Creature	R	Coruscation Mage	Token Creature - Otter Wizard	1/1	Whenever you cast a noncreature spell, this creature deals 1 damage to each opponent.\n(This token's mana cost is {1}{R}.)
+Creature	U	Council of Reeds	Token Legendary Creature - Human Scientist Hero	2/2	The "legend rule" doesn't apply to creatures you control.\nAt the beginning of combat on your turn, if you've cast a noncreature spell this turn, create a token that's a copy of Council of Reeds.\n(This token's mana cost is {2}{U}.)
+Creature	U	Crab	Token Creature - Crab	0/3	
+Creature		Cyberman	Artifact Creature - Cyberman	2/2	(You can cover a face-down creature that has become a Cyberman with this reminder card. It's a 2/2 Cyberman artifact creature.)
+Creature	B	Dalek	Token Artifact Creature - Dalek	3/3	Menace
+Creature	WB	Darkstar	Token Legendary Creature - Dog	2/2	
+Creature	B	Darkstar Augur	Token Creature - Bat Warlock	1/1	Flying\nAt the beginning of your upkeep, reveal the top card of your library and put that card into your hand. You lose life equal to its mana value.\n(This token's mana cost is {2}{B}.)
+Creature	B	Demon	Token Creature - Demon	*/*	Flying
+Creature	B	Demon	Token Creature - Demon	3/3	
+Creature	B	Demon	Token Creature - Demon	5/5	Flying
+Creature	B	Demon	Token Creature - Demon	6/6	Flying
+Creature	B	Demon	Token Creature - Demon	6/6	Flying, trample\nAt the beginning of your upkeep, sacrifice another creature. If you can't, this creature deals 6 damage to you.
+Creature	R	Demon Berserker	Token Creature - Demon Berserker	2/3	Menace (This creature can't be blocked except by two or more creatures.)
+Creature	WU	Detective	Token Creature - Detective	2/2	
+Creature	R	Devil	Token Creature - Devil	1/1	When this creature dies, it deals 1 damage to any target.
+Creature	G	Dinosaur	Token Creature - Dinosaur	*/*	
+Creature	G	Dinosaur	Token Creature - Dinosaur	3/3	
+Creature	G	Dinosaur	Token Creature - Dinosaur	3/3	Trample
+Creature	G	Dinosaur	Token Creature - Dinosaur	3/3	Trample (This creature can deal excess combat damage to the player or planeswalker it's attacking.)
+Creature	R	Dinosaur	Token Creature - Dinosaur	1/1	Haste
+Creature	R	Dinosaur	Token Creature - Dinosaur	3/1	
+Creature	WR	Dinosaur	Token Creature - Dinosaur	2/2	Flying, haste
+Creature	G	Dinosaur Beast	Token Creature - Dinosaur Beast	*/*	Trample
+Creature	WR	Dinosaur Cat	Token Creature - Dinosaur Cat	2/2	
+Creature	R	Dinosaur Dragon	Token Creature - Dinosaur Dragon	4/4	Flying
+Creature	G	Dinosaur Egg	Token Creature - Dinosaur Egg	0/1	
+Creature	W	Dinosaur Soldier	Token Creature - Dinosaur Soldier	2/2	
+Creature	U	Djinn Monk	Token Creature - Djinn Monk	2/2	Flying
+Creature	G	Dog	Token Creature - Dog	3/1	Vigilance
+Creature	W	Dog	Token Creature - Dog	1/1	
+Creature	U	Dog Illusion	Token Creature - Dog Illusion	*/*	This creature's power and toughness are each equal to twice the number of cards in your hand.
+Creature		Doombot	Token Artifact Creature - Robot Villain	3/3	
+Creature	BR	Dragon	Token Creature - Dragon	6/6	Flying, menace\nWhenever this creature deals combat damage to a player, gain control of target artifact that player controls.
+Creature	R	Dragon	Token Creature - Dragon	2/2	Flying\n{R}: This creature gets +1/+0 until end of turn.
+Creature	R	Dragon	Token Creature - Dragon	4/4	Flying
+Creature	R	Dragon	Token Creature - Dragon	4/4	Flying, firebending 4 (Whenever this token attacks, add {R}{R}{R}{R} to your mana pool. This mana lasts until end of combat.)
+Creature	R	Dragon	Token Creature - Dragon	5/5	Flying
+Creature	R	Dragon	Token Creature - Dragon	6/6	Flying
+Creature	RG	Dragon	Token Creature - Dragon	1/1	Flying, devour 2
+Creature	R	Dragon Egg	Token Creature - Dragon Egg	0/2	Defender\nWhen this creature dies, create a 2/2 red Dragon creature token with flying and "{R}: This creature gets +1/+0 until end of turn."
+Creature	R	Dragon Elemental	Token Creature - Dragon Elemental	4/4	Flying\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)
+Creature	R	Dragon Illusion	Token Creature - Dragon Illusion	*/*	Flying, haste
+Creature	R	Dragon Spirit	Token Creature - Dragon Spirit	5/5	Flying
+Creature	RG	Dragon Spirit	Token Creature - Dragon Spirit	5/4	When this creature deals damage, sacrifice it.
+Creature	U	Drake	Token Creature - Drake	2/2	Flying
+Creature	UG	Drake	Token Creature - Drake	2/2	Flying
+Creature	B	Dreamstealer	Token Creature - Zombie Human Wizard	4/4	Menace\nWhenever Dreamstealer deals combat damage to a player, that player discards that many cards.
+Creature		Drone	Token Artifact Creature - Drone	1/1	Flying\nThis token can block only creatures with flying.
+Creature		Drone	Token Artifact Creature - Drone	2/2	Deathtouch\nWhen this creature leaves the battlefield, each opponent loses 2 life and you gain 2 life.
+Creature	R	Dwarf	Token Creature - Dwarf	1/1	
+Creature	R	Dwarf	Token Creature - Dwarf	2/2	
+Creature	R	Dwarf Berserker	Token Creature - Dwarf Berserker	2/1	
+Creature	B	Earthshaker Khenra	Token Creature - Zombie Jackal Warrior	4/4	Haste\nWhen Earthshaker Khenra enters the battlefield, target creature with power less than or equal to Earthshaker Khenra's power can't block this turn.
+Creature		Ecstatic Piper	Creature - Satyr Reveler	2/2	When Ecstatic Piper enters the battlefield, Xenagos Ascended attacks this turn if able.\nHero's Reward - When Ecstatic Piper leaves the battlefield, each player gains 2 life.
+Creature	G	Egg	Token Creature - Egg	0/1	Defender
+Creature		Eldrazi	Token Creature - Eldrazi	10/10	
+Creature		Eldrazi	Token Creature - Eldrazi	7/7	Annihilator 1 (Whenever this creature attacks, defending player sacrifices a permanent.)
+Creature		Eldrazi Angel	Token Creature - Eldrazi Angel	4/4	Flying, vigilance
+Creature		Eldrazi Horror	Token Creature - Eldrazi Horror	3/2	
+Creature		Eldrazi Scion	Token Creature - Eldrazi Scion	1/1	Sacrifice this creature: Add {C}.
+Creature		Eldrazi Spawn	Token Creature - Eldrazi Spawn	0/1	Sacrifice this creature: Add {C}.
+Creature	BR	Elemental	Token Creature - Elemental	5/5	
+Creature	G	Elemental	Token Creature - Elemental	*/*	
+Creature	G	Elemental	Token Creature - Elemental	2/2	
+Creature	G	Elemental	Token Creature - Elemental	4/4	
+Creature	G	Elemental	Token Creature - Elemental	5/3	
+Creature	G	Elemental	Token Creature - Elemental	7/7	Trample
+Creature	R	Elemental	Token Creature - Elemental	*/*	
+Creature	R	Elemental	Token Creature - Elemental	*/*	Trample\nThis creature's power and toughness are each equal to the number of instant and sorcery cards in your graveyard plus the number of cards with flashback you own in exile.
+Creature	R	Elemental	Token Creature - Elemental	*/1	Trample, haste
+Creature	R	Elemental	Token Creature - Elemental	0/1	At the beginning of your upkeep, sacrifice this creature and return target card named Rekindling Phoenix from your graveyard to the battlefield. It gains haste until end of turn.
+Creature	R	Elemental	Token Creature - Elemental	1/1	
+Creature	R	Elemental	Token Creature - Elemental	1/1	Haste
+Creature	R	Elemental	Token Creature - Elemental	1/1	Whenever this creature becomes tapped, it deals 1 damage to target player.
+Creature	R	Elemental	Token Creature - Elemental	2/1	Trample, haste
+Creature	R	Elemental	Token Enchantment Creature - Elemental	3/1	
+Creature	R	Elemental	Token Creature - Elemental	3/1	
+Creature	R	Elemental	Token Creature - Elemental	3/1	Haste
+Creature	R	Elemental	Token Creature - Elemental	3/1	Trample, haste
+Creature	R	Elemental	Token Creature - Elemental	7/1	Trample, haste
+Creature	RG	Elemental	Token Creature - Elemental	5/5	
+Creature	U	Elemental	Token Creature - Elemental	1/0	
+Creature	UR	Elemental	Token Creature - Elemental	*/*	Flying, haste
+Creature	UR	Elemental	Token Creature - Elemental	1/1	
+Creature	UR	Elemental	Token Creature - Elemental	3/3	Flying
+Creature	UR	Elemental	Token Creature - Elemental	4/4	
+Creature	UR	Elemental	Token Creature - Elemental	5/5	Flying
+Creature	W	Elemental	Token Creature - Elemental	4/4	Flying
+Creature	WG	Elemental	Token Creature - Elemental	*/*	This creature's power and toughness are each equal to the number of creatures you control.
+Creature	WG	Elemental	Token Creature - Elemental	8/8	Vigilance
+Creature	WU	Elemental	Token Creature - Elemental	4/4	
+Creature	WUBRG	Elemental	Token Creature - Elemental	2/2	This token is all colors.
+Creature	U	Elemental Bird	Token Creature - Elemental Bird	4/4	Flying
+Creature	R	Elemental Shaman	Token Creature - Elemental Shaman	3/1	
+Creature	G	Elephant	Token Creature - Elephant	3/3	
+Creature	G	Elephant	Token Creature - Elephant	5/5	
+Creature	BG	Elf	Token Creature - Elf	2/2	
+Creature	G	Elf	Token Creature - Elf	1/1	
+Creature	G	Elf Druid	Token Creature - Elf Druid	1/1	{T}: Add {G}.
+Creature	WG	Elf Knight	Token Creature - Elf Knight	2/2	Vigilance
+Creature	G	Elf Warrior	Token Creature - Elf Warrior	1/1	
+Creature	WG	Elf Warrior	Token Creature - Elf Warrior	1/1	
+Creature	G	Elk	Token Creature - Elk	3/3	
+Creature	U	Faerie	Token Creature - Faerie	1/1	Flying
+Creature	U	Faerie	Token Creature - Faerie	1/1	Flying\nThis creature can block only creatures with flying.
+Creature	UB	Faerie	Token Creature - Faerie	1/1	Flying
+Creature	U	Faerie Dragon	Token Creature - Faerie Dragon	1/1	Flying
+Creature	B	Faerie Rogue	Token Creature - Faerie Rogue	1/1	Flying
+Creature	UB	Faerie Rogue	Token Creature - Faerie Rogue	1/1	Flying
+Creature	U	Faerie Spy	Token Creature - Faerie Spy	1/1	Flying, haste\nWhenever this creature deals combat damage to a player, draw a card.
+Creature	B	Fanatic of Rhonas	Token Creature - Zombie Snake Druid	4/4	{T}: Add {G}.\nFerocious - {T}: Add {G}{G}{G}{G}. Activate only if you control a creature with power 4 or greater.
+Creature	U	Finch Formation	Token Creature - Bird Scout	1/1	Flying\nWhen this creature enters, target creature you control gains flying until end of turn.\n(This token's mana cost is {2}{U}.)
+Creature	R	First Mate Ragavan	Token Legendary Creature - Monkey Pirate	2/1	
+Creature	U	Fish	Token Creature - Fish	1/1	
+Creature	U	Fish	Token Creature - Fish	1/1	This creature can't be blocked.
+Creature	U	Fish	Token Creature - Fish	3/3	When this creature dies, create a 6/6 blue Whale creature token with "When this creature dies, create a 9/9 blue Kraken creature token."
+Creature	W	Flowerfoot Swordmaster	Token Creature - Mouse Soldier	1/1	Valiant - Whenever this creature becomes the target of a spell or ability you control for the first time each turn, Mice you control get +1/+0 until end of turn.\n(This token's mana cost is {W}.)
+Creature		Foot Disciple	Creature - Ninja	3/3	This creature can't block.
+Creature	G	Foot Enforcer	Creature - Ninja	6/3	This creature can't block.\nThis creature can't be blocked by more than one creature.
+Creature		Foot Skirmisher	Creature - Ninja	2/1	Flying (This creature can't be blocked except by creatures with flying or reach.)\nThis creature can't block.
+Creature	G	Forest Dryad	Token Land Creature - Forest Dryad	1/1	(This creature is affected by summoning sickness, and it has "{T}: Add {G}.")
+Creature	G	Forest Tentacle	Token Land Creature - Forest Tentacle	3/3	(This token has "{T}: Add {G}." It's affected by summoning sickness until your next turn.)
+Creature	W	Fox	Token Creature - Fox	2/2	Vigilance
+Creature	UG	Fractal	Token Creature - Fractal	0/0	
+Creature	G	Frog	Token Creature - Frog	1/1	
+Creature	G	Frog Lizard	Token Creature - Frog Lizard	3/3	
+Creature	B	Fungus	Token Creature - Fungus	1/1	This creature can't block.
+Creature	G	Fungus Beast	Token Creature - Fungus Beast	4/4	Trample
+Creature	G	Fungus Dinosaur	Token Creature - Fungus Dinosaur	*/*	
+Creature	B	Galactus	Token Legendary Creature - Elder Alien	16/16	Flying, trample\nWhenever Galactus attacks, destroy target land.
+Creature		Gargoyle	Token Artifact Creature - Gargoyle	3/4	Flying
+Creature	B	Germ	Token Creature - Germ	0/0	
+Creature	G	Giant	Token Creature - Giant	7/7	
+Creature	R	Giant	Token Creature - Giant	4/4	
+Creature	UR	Giant	Token Creature - Giant	4/4	
+Creature		Giant Teddy Bear	Token Creature - Giant Teddy Bear	5/5	
+Creature	RG	Giant Warrior	Token Creature - Giant Warrior	4/4	Haste
+Creature	W	Giant Warrior	Token Creature - Giant Warrior	5/5	
+Creature	U	Giant Wizard	Token Creature - Giant Wizard	4/4	
+Creature		Gingerbrute Token	Token Artifact Creature - Food Golem	1/1	Haste\n{1}: This token can't be blocked this turn except by creatures with haste.\n{2}, {T}, Sacrifice this token: You gain 3 life.\n(This token's mana cost is {1}.)
+Creature	W	Glimmer	Token Enchantment Creature - Glimmer	1/1	
+Creature	W	Glyph Keeper	Token Creature - Zombie Sphinx	5/3	Flying\nWhenever Glyph Keeper becomes the target of a spell or ability for the first time each turn, counter that spell or ability.
+Creature		Gnome	Token Artifact Creature - Gnome	1/1	
+Creature	W	Gnome Soldier	Token Artifact Creature - Gnome Soldier	*/*	This creature's power and toughness are each equal to the number of artifacts and/or creatures you control.
+Creature	W	Goat	Token Creature - Goat	0/1	
+Creature	BR	Goblin	Token Creature - Goblin	1/1	
+Creature	R	Goblin	Token Creature - Goblin	1/1	
+Creature	R	Goblin	Token Creature - Goblin	1/1	Creatures you control attack each combat if able.
+Creature	R	Goblin	Token Creature - Goblin	1/1	This creature can't block.
+Creature	R	Goblin	Token Creature - Goblin	2/1	
+Creature	R	Goblin	Token Creature - Goblin	2/1	Haste
+Creature	B	Goblin Army	Token Creature - Goblin Army	0/0	
+Creature		Goblin Construct	Token Artifact Creature - Goblin Construct	0/1	This creature can't block.\nAt the beginning of your upkeep, this creature deals 1 damage to you.
+Creature	B	Goblin Rogue	Token Creature - Goblin Rogue	1/1	
+Creature	R	Goblin Shaman	Token Creature - Goblin Shaman	2/2	Whenever this creature attacks, create a Treasure token.
+Creature	WR	Goblin Soldier	Token Creature - Goblin Soldier	1/1	
+Creature	RG	Goblin Warrior	Token Creature - Goblin Warrior	1/1	
+Creature	R	Goblin Wizard	Token Creature - Goblin Wizard	1/1	Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)
+Creature		Golem	Token Artifact Creature - Golem	*/*	
+Creature		Golem	Token Artifact Creature - Golem	*/*	Haste
+Creature		Golem	Token Enchantment Artifact Creature - Golem	3/3	
+Creature		Golem	Token Artifact Creature - Golem	3/3	
+Creature		Golem	Token Artifact Creature - Golem	3/3	Flying
+Creature		Golem	Token Artifact Creature - Golem	3/3	Trample
+Creature		Golem	Token Artifact Creature - Golem	3/3	Vigilance
+Creature		Golem	Token Artifact Creature - Golem	4/4	
+Creature		Golem	Token Artifact Creature - Golem	9/9	
+Creature	WR	Golem	Token Artifact Creature - Golem	4/4	
+Creature	WU	Golem	Token Artifact Creature - Golem	4/4	
+Creature	BR	Graveborn	Token Creature - Graveborn	3/1	Haste
+Creature	R	Gremlin	Token Artifact Creature - Gremlin	0/0	
+Creature	R	Gremlin	Token Creature - Gremlin	1/1	
+Creature	R	Gremlin	Token Creature - Gremlin	2/2	
+Creature	W	Griffin	Token Creature - Griffin	2/2	Flying
+Creature	G	Guenhwyvar	Token Legendary Creature - Cat	4/1	Trample
+Creature	W	Halfling	Token Creature - Halfling	1/1	
+Creature	R	Hamster	Token Creature - Hamster	1/1	
+Creature	B	Harpy	Token Creature - Harpy	1/1	Flying
+Creature	W	Heart-Piercer Manticore	Token Creature - Zombie Manticore	4/3	When Heart-Piercer Manticore enters the battlefield, you may sacrifice another creature. When you do, Heart-Piercer Manticore deals damage equal to that creature's power to any target.
+Creature	R	Hellion	Token Creature - Hellion	4/4	
+Creature		Hero	Token Creature - Hero	1/1	
+Creature	W	Hero	Token Creature - Hero	3/2	Vigilance
+Creature	G	Hippo	Token Creature - Hippo	3/3	
+Creature	U	Homunculus	Token Artifact Creature - Homunculus	0/1	
+Creature	U	Homunculus	Token Creature - Homunculus	2/2	
+Creature	W	Honored Hydra	Token Creature - Zombie Snake Hydra	6/6	Trample
+Creature		Hornet	Token Artifact Creature - Insect	1/1	Flying, haste
+Creature		Horror	Token Artifact Creature - Horror	*/*	
+Creature	B	Horror	Token Creature - Horror	*/*	
+Creature	B	Horror	Token Creature - Horror	1/1	
+Creature	B	Horror	Token Enchantment Creature - Horror	2/2	
+Creature	B	Horror	Token Creature - Horror	2/2	
+Creature	B	Horror	Token Creature - Horror	3/3	
+Creature	B	Horror	Token Creature - Horror	4/4	
+Creature	UB	Horror	Token Creature - Horror	1/1	Flying
+Creature	W	Horse	Token Creature - Horse	2/2	Doctors you control have horsemanship. (They can't be blocked except by creatures with horsemanship.)
+Creature	W	Horse	Token Creature - Horse	5/5	
+Creature	R	Human	Token Creature - Human	1/1	
+Creature	W	Human	Token Creature - Human	0/1	Permanents can't phase in.
+Creature	W	Human	Token Creature - Human	1/1	
+Creature	W	Human	Token Creature - Human	1/1	Doctor spells you cast cost {1} less to cast.
+Creature	W	Human	Token Creature - Human	1/1	Ward {2} (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)
+Creature	WG	Human Citizen	Token Creature - Human Citizen	1/1	
+Creature	WB	Human Cleric	Token Creature - Human Cleric	1/1	
+Creature	WR	Human Cleric	Token Creature - Human Cleric	2/1	Lifelink, haste
+Creature	R	Human Knight	Token Creature - Human Knight	2/2	Trample, haste
+Creature	W	Human Knight	Token Creature - Human Knight	2/2	This creature gets +2/+2 as long as an artifact entered the battlefield under your control this turn.
+Creature	G	Human Monk	Token Creature - Human Monk	1/1	{T}: Add {G}.
+Creature	W	Human Noble	Token Creature - Human Noble	1/1	Vanishing 3\nPrevent all damage that would be dealt to this creature.
+Creature	B	Human Rogue	Token Creature - Human Rogue	2/2	
+Creature	W	Human Rogue	Token Creature - Human Rogue	1/1	
+Creature	WR	Human Rogue	Token Creature - Human Rogue	1/2	Haste\nWhen this creature enters the battlefield, it deals 1 damage to any target.
+Creature	W	Human Soldier	Token Creature - Human Soldier	1/1	
+Creature	WG	Human Soldier	Token Creature - Human Soldier	1/1	Training (Whenever this creature attacks with another creature with greater power, put a +1/+1 counter on this creature.)
+Creature	W	Human Warrior	Token Creature - Human Warrior	1/1	
+Creature	WR	Human Warrior	Token Creature - Human Warrior	3/1	Trample, haste
+Creature	U	Human Wizard	Token Creature - Human Wizard	1/1	
+Creature	BG	Hydra	Token Creature - Hydra	*/*	
+Creature	G	Hydra	Token Creature - Hydra	*/*	
+Creature	G	Hydra	Token Creature - Hydra	0/0	
+Creature		Hydra Head	Creature - Head	0/3	Hero's Reward - When Hydra Head leaves the battlefield, each player gains 2 life.
+Creature		Illusion	Token Artifact Creature - Illusion	3/3	
+Creature	U	Illusion	Token Creature - Illusion	*/*	
+Creature	U	Illusion	Token Creature - Illusion	0/2	Whenever this creature blocks a creature, that creature doesn't untap during its controller's next untap step.
+Creature	U	Illusion	Token Creature - Illusion	1/1	
+Creature	U	Illusion	Token Creature - Illusion	1/1	Flying
+Creature	U	Illusion	Token Creature - Illusion	1/1	This creature gets +1/+0 for each other Illusion you control.
+Creature	U	Illusion	Token Creature - Illusion	2/2	
+Creature	U	Illusion	Token Creature - Illusion	2/2	When this creature becomes the target of a spell, sacrifice it.
+Creature	U	Illusion Villain	Token Creature - Illusion Villain	3/3	
+Creature	R	Imp	Token Creature - Imp	2/2	When this creature dies, it deals 2 damage to each opponent.
+Creature	WB	Inkling	Token Creature - Inkling	1/1	Flying
+Creature	WB	Inkling	Token Creature - Inkling	2/1	Flying
+Creature		Insect	Token Artifact Creature - Insect	1/1	Flying
+Creature	B	Insect	Token Creature - Insect	1/1	
+Creature	B	Insect	Token Creature - Insect	1/1	Flying
+Creature	BG	Insect	Token Creature - Insect	1/1	
+Creature	BG	Insect	Token Creature - Insect	1/1	Flying
+Creature	G	Insect	Token Creature - Insect	1/1	
+Creature	G	Insect	Token Creature - Insect	1/1	Flying, deathtouch
+Creature	G	Insect	Token Creature - Insect	1/1	Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)
+Creature	G	Insect	Token Creature - Insect	3/3	
+Creature	G	Insect	Token Creature - Insect	6/1	Shroud (This creature can't be the target of spells or abilities.)
+Creature	UR	Insect	Token Creature - Insect	1/1	Flying, haste
+Creature	W	Insect	Token Creature - Insect	2/1	Flying
+Creature	B	Insect Warrior	Token Creature - Insect Warrior	1/1	Flying
+Creature	W	Intrepid Rabbit	Token Creature - Rabbit Soldier	1/1	When this creature enters, target creature you control gets +1/+1 until end of turn.\n(This token's mana cost is {2}{W}.)
+Creature	B	Iridescent Vinelasher	Token Creature - Lizard Assassin	1/1	Landfall - Whenever a land you control enters, this creature deals 1 damage to target opponent.\n(This token's mana cost is {B}.)
+Creature	R	Karox Bladewing	Token Legendary Creature - Dragon	4/4	Flying
+Creature	WUBRG	Kavu	Token Creature - Kavu	3/3	This creature is all colors.\nTrample
+Creature	BG	Keimi	Token Legendary Creature - Frog	3/3	Whenever you cast an enchantment spell, each opponent loses 1 life and you gain 1 life.
+Creature	WG	Kithkin	Token Creature - Kithkin	1/1	
+Creature	W	Kithkin Soldier	Token Creature - Kithkin Soldier	1/1	
+Creature	R	Klingon Warrior	Token Creature - Klingon Warrior	2/1	Haste
+Creature	B	Knight	Token Creature - Knight	2/2	Protection from white, haste\nFlanking (Whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn.)
+Creature	W	Knight	Token Creature - Knight	2/2	
+Creature	W	Knight	Token Creature - Knight	2/2	First strike
+Creature	W	Knight	Token Creature - Knight	2/2	Protection from red
+Creature	W	Knight	Token Creature - Knight	2/2	Vigilance
+Creature	W	Knight	Token Creature - Knight	3/3	
+Creature	WU	Knight	Token Creature - Knight	2/2	Vigilance
+Creature	W	Knight Ally	Token Creature - Knight Ally	2/2	
+Creature	R	Kobolds of Kher Keep	Token Creature - Kobold	0/1	
+Creature	U	Koma's Coil	Token Creature - Serpent	3/3	
+Creature	W	Kor Ally	Token Creature - Kor Ally	1/1	
+Creature	W	Kor Soldier	Token Creature - Kor Soldier	1/1	
+Creature	W	Kor Warrior	Token Creature - Kor Warrior	1/1	
+Creature	U	Kraken	Token Creature - Kraken	1/1	Trample
+Creature	U	Kraken	Token Creature - Kraken	8/8	
+Creature	U	Kraken	Token Creature - Kraken	8/8	Hexproof (This creature can't be the target of spells or abilities your opponents control.)
+Creature	U	Kraken	Token Creature - Kraken	9/9	
+Creature	W	Labyrinth Guardian	Token Creature - Zombie Illusion Warrior	2/3	When Labyrinth Guardian becomes the target of a spell, sacrifice it.
+Creature	U	Laserbeak	Token Legendary Artifact Creature - Robot	2/2	Flying, hexproof
+Creature	U	Leviathan	Token Creature - Leviathan	6/5	Hexproof (This token can't be the target of spells or abilities your opponents control.)
+Creature	U	Leviathan	Token Creature - Leviathan	8/8	Hexproof
+Creature	R	Lightning Rager	Token Creature - Elemental	5/1	Trample, haste\nAt the beginning of the end step, sacrifice this creature.
+Creature	G	Lizard	Token Creature - Lizard	2/2	
+Creature	R	Lizard	Token Creature - Lizard	8/8	
+Creature	G	Llanowar Elves	Token Creature - Elf Druid	1/1	{T}: Add {G}.
+Creature		Maddened Oread	Enchantment Creature - Nymph Reveler	4/2	As long as five or more Revelers are on the battlefield, Maddened Oread attacks each turn if able.\nHero's Reward - When Maddened Oread leaves the battlefield, each player gains 3 life.
+Creature		Manifest	Creature	2/2	(You can cover a face-down manifested creature with this reminder card.\nA manifested creature card can be turned face up any time for its mana cost. A face-down card can also be turned face up for its morph cost.)
+Creature	R	Manifold Mouse	Token Creature - Mouse Soldier	1/1	At the beginning of combat on your turn, target Mouse you control gains your choice of double strike or trample until end of turn.\n(This token's mana cost is {1}{R}.)
+Creature	B	Marit Lage	Token Legendary Creature - Avatar	20/20	Flying, indestructible
+Creature	WUBRG	Mechtitan	Token Legendary Artifact Creature - Construct	10/10	Mechtitan is all colors.\nFlying, vigilance, trample, lifelink, haste
+Creature	R	Mercenary	Token Creature - Mercenary	1/1	{T}: Target creature you control gets +1/+0 until end of turn. Activate only as a sorcery.
+Creature	U	Merfolk	Token Creature - Merfolk	1/1	
+Creature	U	Merfolk	Token Creature - Merfolk	1/1	Hexproof (This creature can't be the target of spells or abilities your opponents control.)
+Creature	WU	Merfolk	Token Creature - Merfolk	1/1	
+Creature	U	Merfolk Wizard	Token Creature - Merfolk Wizard	1/1	
+Creature		Metallic Sliver	Token Artifact Creature - Sliver	1/1	
+Creature	B	Mindless-One	Token Creature - Mindless-One	3/1	
+Creature	B	Minion	Token Creature - Minion	*/*	
+Creature	R	Minotaur	Token Creature - Minotaur	2/3	
+Creature		Minotaur Goreseeker	Creature - Minotaur	3/2	Haste\nMinotaur Goreseeker attacks each turn if able.
+Creature		Minotaur Younghorn	Creature - Minotaur	2/2	Haste\nMinotaur Younghorn attacks each turn if able.
+Creature		Mishra's Warform	Token Artifact Creature - Construct	4/4	(This token has the abilities and other types of the copied artifact.)
+Creature		Mogis's Chosen	Creature - Minotaur	5/4	Mogis's Chosen enters the battlefield tapped.\nMogis's Chosen attacks each turn if able.
+Creature	G	Moloid	Token Creature - Minion	1/1	Whenever this token attacks, you may mill a card.
+Creature	R	Monk	Token Creature - Monk	1/1	Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)
+Creature	W	Monk	Token Creature - Monk	1/1	Prowess
+Creature	W	Moogle	Token Creature - Moogle	1/2	Lifelink
+Creature	U	Moonfolk	Token Creature - Moonfolk	1/2	Flying
+Creature		Morph	Creature	2/2	(You can cover a face-down creature with this reminder card.\nA card with morph can be turned face up any time for its morph cost.)
+Creature	W	Mouse	Token Creature - Mouse	1/1	
+Creature	G	Mowu	Token Legendary Creature - Dog	3/3	
+Creature	G	Murf	Token Legendary Creature - Ooze Slug	0/1	Indestructible
+Creature	G	Mutant	Token Creature - Mutant	3/3	Deathtouch
+Creature	R	Mutant	Token Creature - Mutant	2/2	
+Creature		Myr	Token Artifact Creature - Myr	1/1	
+Creature	U	Myr	Token Artifact Creature - Myr	2/1	
+Creature	B	Necron Warrior	Token Artifact Creature - Necron Warrior	2/2	
+Creature	B	Nightmare	Token Creature - Nightmare	1/1	At the beginning of combat on your turn, if a card was put into exile this turn, put a +1/+1 counter on this creature.
+Creature	UB	Nightmare	Token Creature - Nightmare	2/3	Whenever this creature attacks or blocks, each opponent exiles the top two cards of their library.
+Creature	B	Nightmare Horror	Token Creature - Nightmare Horror	*/*	
+Creature	B	Ninja	Token Creature - Ninja	1/1	
+Creature	U	Ninja	Token Creature - Ninja	1/1	This creature can't be blocked.
+Creature	U	Ninja	Token Creature - Ninja	2/1	
+Creature	W	Ninja Turtle Spirit	Token Creature - Ninja Turtle Spirit	1/1	
+Creature	U	Octopus	Token Creature - Octopus	8/8	
+Creature	R	Officer	Token Creature - Officer	1/1	
+Creature	R	Ogre	Token Creature - Ogre	3/3	
+Creature	R	Ogre	Token Creature - Ogre	4/4	
+Creature	B	Ogre Warrior	Token Creature - Ogre Warrior	4/3	
+Creature	W	Oketra's Attendant	Token Creature - Zombie Bird Soldier	3/3	Flying
+Creature	G	Ooze	Token Creature - Ooze	*/*	
+Creature	G	Ooze	Token Creature - Ooze	*/*+1	This creature's power is equal to the number of card types among cards in your graveyard and its toughness is equal to that number plus 1.
+Creature	G	Ooze	Token Creature - Ooze	0/0	Trample
+Creature	G	Ooze	Token Creature - Ooze	1/1	
+Creature	G	Ooze	Token Creature - Ooze	2/2	
+Creature	G	Ooze	Token Creature - Ooze	2/2	When this creature dies, create two 1/1 green Ooze creature tokens.
+Creature	G	Ooze	Token Creature - Ooze	3/3	
+Creature	B	Orc Army	Token Creature - Orc Army	0/0	
+Creature		Ornithopter	Token Artifact Creature - Thopter	0/2	Flying
+Creature	U	Osgood, Operation Double	Token Creature - Human Alien Shapeshifter	2/2	{T}: Add {C}. Spend this mana only to cast an artifact spell or activate an ability of an artifact.\nParadox - Whenever you cast a spell from anywhere other than your hand, investigate.\n(This token's mana cost is {2}{U}{U}.)
+Creature	UR	Otter	Token Creature - Otter	1/1	Prowess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)
+Creature	G	Ox	Token Creature - Ox	4/4	
+Creature	W	Ox	Token Creature - Ox	2/2	
+Creature	W	Ox	Token Creature - Ox	2/4	
+Creature	G	Pawpatch Recruit	Token Creature - Rabbit Warrior	1/1	Trample\nWhenever a creature you control becomes the target of a spell or ability an opponent controls, put a +1/+1 counter on target creature you control other than that creature.\n(This token's mana cost is {G}.)
+Creature	W	Pegasus	Token Creature - Pegasus	1/1	Flying
+Creature	W	Pegasus	Token Creature - Pegasus	2/2	Flying
+Creature		Pentavite	Token Artifact Creature - Pentavite	1/1	Flying
+Creature	BG	Pest	Token Creature - Pest	1/1	When this creature dies, you gain 1 life.
+Creature	BG	Pest	Token Creature - Pest	1/1	Whenever this token attacks, you gain 1 life.
+Creature		Pheres-Band Revelers	Creature - Centaur Reveler	4/4	Hero's Reward - When Pheres-Band Revelers leaves the battlefield, each player draws a card.
+Creature		Phoberos Reaver	Creature - Minotaur	2/3	Haste\nPhoberos Reaver attacks each turn if able.
+Creature	R	Phobos	Token Legendary Creature - Horse	3/2	
+Creature	B	Phyrexian	Token Creature - Phyrexian	2/2	
+Creature	G	Phyrexian Beast	Token Creature - Phyrexian Beast	3/3	Toxic 1 (Players dealt combat damage by this creature also get a poison counter.)
+Creature	G	Phyrexian Beast	Token Creature - Phyrexian Beast	4/4	
+Creature	B	Phyrexian Germ	Token Creature - Phyrexian Germ	0/0	
+Creature	R	Phyrexian Goblin	Token Creature - Phyrexian Goblin	1/1	
+Creature		Phyrexian Golem	Token Artifact Creature - Phyrexian Golem	3/3	
+Creature		Phyrexian Horror	Token Artifact Creature - Phyrexian Horror	*/*	
+Creature	G	Phyrexian Horror	Token Creature - Phyrexian Horror	*/*	
+Creature	R	Phyrexian Horror	Token Creature - Phyrexian Horror	*/1	Trample, haste
+Creature	WG	Phyrexian Hydra	Token Creature - Phyrexian Hydra	3/3	Lifelink
+Creature	WG	Phyrexian Hydra	Token Creature - Phyrexian Hydra	3/3	Reach
+Creature	G	Phyrexian Insect	Token Creature - Phyrexian Insect	1/1	Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)
+Creature	B	Phyrexian Minion	Token Creature - Phyrexian Minion	*/*	
+Creature		Phyrexian Mite	Token Artifact Creature - Phyrexian Mite	1/1	Toxic 1 (Players dealt combat damage by this creature also get a poison counter.)\nThis creature can't block.
+Creature		Phyrexian Myr	Token Artifact Creature - Phyrexian Myr	1/1	
+Creature	U	Phyrexian Myr	Token Artifact Creature - Phyrexian Myr	2/1	
+Creature	G	Phyrexian Saproling	Token Creature - Phyrexian Saproling	1/1	
+Creature	B	Phyrexian Wurm	Token Artifact Creature - Phyrexian Wurm	1/2	Deathtouch
+Creature	B	Phyrexian Wurm	Token Artifact Creature - Phyrexian Wurm	2/1	Lifelink
+Creature	G	Phyrexian Wurm	Token Creature - Phyrexian Wurm	*/*	Trample\nToxic 1 (Players dealt combat damage by this creature also get a poison counter.)
+Creature		Pilot	Token Creature - Pilot	1/1	This creature crews Vehicles as though its power were 2 greater.
+Creature		Pilot	Token Creature - Pilot	1/1	This token saddles Mounts and crews Vehicles as though its power were 2 greater.
+Creature	B	Pirate	Token Creature - Pirate	2/2	Menace
+Creature	B	Pirate	Token Creature - Pirate	2/2	Menace (This creature can't be blocked except by two or more creatures.)
+Creature	R	Pirate	Token Creature - Pirate	1/1	This creature can't block.\nCreatures you control attack each combat if able.
+Creature	R	Pirate	Token Creature - Pirate	4/2	This creature can't block.
+Creature	B	Plaguebearer of Nurgle	Token Creature - Demon	1/3	
+Creature	G	Plant	Token Creature - Plant	0/1	
+Creature	G	Plant	Token Creature - Plant	0/2	Defender (This creature can't attack.)
+Creature	G	Plant	Token Creature - Plant	1/1	
+Creature	G	Plant Warrior	Token Creature - Plant Warrior	4/2	Reach
+Creature	G	Porthos	Token Legendary Creature - Dog	1/1	
+Creature	UG	Primo, the Indivisible	Token Legendary Creature - Fractal	0/0	
+Creature	R	Prosperous Bandit	Token Creature - Raccoon Rogue	1/1	First strike\nWhenever this creature deals combat damage to a player, create that many tapped Treasure tokens.\n(This token's mana cost is {2}{R}.)
+Creature	B	Proven Combatant	Token Creature - Zombie Human Warrior	4/4	
+Creature	W	Rabbit	Token Creature - Rabbit	1/1	
+Creature	G	Raccoon	Token Creature - Raccoon	3/3	
+Creature	R	Ragavan	Token Legendary Creature - Monkey	2/1	
+Creature	B	Rat	Token Creature - Rat	1/1	
+Creature	B	Rat	Token Creature - Rat	1/1	Deathtouch
+Creature	B	Rat	Token Creature - Rat	1/1	Lifelink
+Creature	B	Rat	Token Creature - Rat	1/1	This creature gets +1/+1 for each other Rat you control.
+Creature	B	Rat	Token Creature - Rat	1/1	This token can't block.
+Creature	B	Rat Rogue	Token Creature - Rat Rogue	1/1	
+Creature	B	Ravage	Token Legendary Artifact Creature - Robot	3/3	Menace, deathtouch
+Creature		Ravenous Brute Head	Elite Creature - Head	0/6	Hero's Reward - When Ravenous Brute Head leaves the battlefield, each player gains 2 life and draws a card.
+Creature	R	Rebel	Token Creature - Rebel	2/2	
+Creature		Reckless Minotaur	Creature - Minotaur	4/1	Haste\nReckless Minotaur attacks each turn if able.\nAt the beginning of the end step, destroy Reckless Minotaur.
+Creature	U	Redwing	Token Legendary Creature - Bird Scout	1/1	Flying\nWhenever Redwing attacks, surveil 1.
+Creature	U	Reflection	Token Creature - Reflection	3/2	
+Creature	WUBRG	Reliquary Dragon	Token Creature - Dragon	4/4	This token is all colors.\nFlying, lifelink\nWhen this token enters, it deals 3 damage to any target.
+Creature	B	Resilient Khenra	Token Creature - Zombie Jackal Wizard	4/4	When Resilient Khenra enters the battlefield, you may have target creature get +X/+X until end of turn, where X is Resilient Khenra's power.
+Creature	G	Rhino	Token Creature - Rhino	4/4	Trample
+Creature	G	Rhino Warrior	Token Creature - Rhino Warrior	4/4	
+Creature		Robot	Token Artifact Creature - Robot	1/1	
+Creature		Robot	Token Artifact Creature - Robot	1/1	Flying
+Creature		Robot	Token Artifact Creature - Robot	2/2	
+Creature		Robot	Token Artifact Creature - Robot	3/3	
+Creature		Robot	Token Artifact Creature - Robot	4/4	This creature can't block.
+Creature		Robot Hero	Token Artifact Creature - Robot Hero	2/1	Flying (This token can't be blocked except by creatures with flying or reach.)
+Creature		Robot Villain	Token Artifact Creature - Robot Villain	2/2	
+Creature	U	Robot Warrior	Token Artifact Creature - Robot Warrior	3/3	
+Creature	B	Rogue	Token Creature - Rogue	2/2	
+Creature	B	Rogue	Token Creature - Rogue	2/2	Menace
+Creature		Rollicking Throng	Creature - Human Reveler	1/3	When Rollicking Throng enters the battlefield, reveal the top card of Xenagos's library and Xenagos casts that card. (This ability doesn't trigger as the game begins.)
+Creature	B	Romulan	Token Creature - Romulan	2/2	
+Creature	R	Rukh	Token Creature - Rukh	4/4	Flying
+Creature	G	Rust-Shield Rampager	Token Creature - Raccoon Warrior	1/1	This creature can't be blocked by creatures with power 2 or less.\n(This token's mana cost is {3}{G}.)
+Creature	W	Sacred Cat	Token Creature - Zombie Cat	1/1	Lifelink
+Creature	U	Salamander Warrior	Token Creature - Salamander Warrior	4/3	
+Creature	W	Samurai	Token Creature - Samurai	2/2	Double strike
+Creature	W	Samurai	Token Creature - Samurai	2/2	Vigilance
+Creature	WRG	Sand Warrior	Token Creature - Sand Warrior	1/1	
+Creature	G	Saproling	Token Creature - Saproling	1/1	
+Creature	R	Satyr	Token Creature - Satyr	1/1	This creature can't block.
+Creature	RG	Satyr	Token Creature - Satyr	2/2	
+Creature	RG	Satyr	Token Creature - Satyr	2/2	Haste
+Creature		Savage Vigor Head	Elite Creature - Head	0/8	At the beginning of the Hydra's end step, reveal the top card of the Hydra's library and the Hydra casts that card.\nHero's Reward - When Savage Vigor Head leaves the battlefield, each player gains 4 life and draws a card.
+Creature		Scarecrow	Token Artifact Creature - Scarecrow	2/2	
+Creature		Scarecrow	Token Artifact Creature - Scarecrow	4/4	Vigilance
+Creature	U	Scion of the Deep	Token Legendary Creature - Octopus	8/8	
+Creature	R	Scorpion Dragon	Token Creature - Scorpion Dragon	4/4	Flying, haste
+Creature		Sculpture	Token Artifact Creature - Sculpture	*/*	This creature's power and toughness are each equal to the number of Sculptures you control.
+Creature		Sculpture Treasure	Token Artifact Creature - Sculpture Treasure	1/1	{T}, Sacrifice this token: Add one mana of any color.
+Creature	B	Serf	Token Creature - Serf	0/1	
+Creature		Serpent Dancers	Creature - Human Reveler	2/4	Deathtouch\nHero's Reward - When Serpent Dancers leaves the battlefield, each player draws a card.
+Creature		Servo	Token Artifact Creature - Servo	1/1	
+Creature		Shapeshifter	Token Creature - Shapeshifter	*/*	Changeling (This token is every creature type.)\nDeathtouch
+Creature		Shapeshifter	Token Creature - Shapeshifter	1/1	Changeling
+Creature		Shapeshifter	Token Creature - Shapeshifter	2/2	Changeling
+Creature		Shapeshifter	Token Creature - Shapeshifter	3/2	Changeling (This token is every creature type.)
+Creature	U	Shapeshifter	Token Creature - Shapeshifter	2/2	Changeling (This token is every creature type.)
+Creature	U	Shark	Token Creature - Shark	*/*	Flying
+Creature	U	Shark	Token Creature - Shark	3/3	
+Creature	G	Sheep	Token Creature - Sheep	0/1	
+Creature	G	Sheep	Token Creature - Sheep	2/2	
+Creature	W	Sheep	Token Creature - Sheep	1/1	
+Creature		Shrieking Titan Head	Elite Creature - Head	0/8	At the beginning of the Hydra's end step, each player discards a card.\nHero's Reward - When Shrieking Titan Head leaves the battlefield, each player gains 4 life and draws a card.
+Creature		Shrine	Token Enchantment Creature - Shrine	1/1	
+Creature	U	Sicarian Infiltrator	Token Artifact Creature - Human Soldier	1/2	When Sicarian Infiltrator enters the battlefield, draw a card.
+Creature	B	Sinuous Striker	Token Creature - Zombie Naga Warrior	4/4	{U}: Sinuous Striker gets +1/-1 until end of turn.
+Creature	B	Skeleton	Token Creature - Skeleton	1/1	
+Creature	B	Skeleton	Token Creature - Skeleton	1/1	{B}: Regenerate this creature.
+Creature	B	Skeleton	Token Creature - Skeleton	2/1	
+Creature	B	Skeleton	Token Creature - Skeleton	4/1	Menace (This creature can't be blocked except by two or more creatures.)
+Creature	B	Skeleton Pirate	Token Creature - Skeleton Pirate	2/2	
+Creature		Sliver	Token Creature - Sliver	1/1	
+Creature	B	Sliver Army	Token Creature - Sliver Army	0/0	
+Creature	B	Slug	Token Creature - Slug	1/1	
+Creature	R	Smaug	Token Legendary Creature - Dragon	6/6	Flying, haste\nWhen this creature dies, create fourteen Treasure tokens.
+Creature	B	Snail	Token Creature - Snail	1/1	
+Creature	B	Snake	Token Creature - Snake	1/1	Deathtouch
+Creature	BG	Snake	Token Enchantment Creature - Snake	1/1	Deathtouch
+Creature	G	Snake	Token Creature - Snake	1/1	
+Creature	G	Snake	Token Creature - Snake	1/1	Deathtouch
+Creature	G	Snake	Token Creature - Snake	5/4	
+Creature	UG	Snake	Token Creature - Snake	1/1	
+Creature		Snapping Fang Head	Elite Creature - Head	0/8	At the beginning of the Hydra's end step, Snapping Fang Head deals 1 damage to each player.\nHero's Reward - When Snapping Fang Head leaves the battlefield, each player gains 4 life and draws a card.
+Creature		Soldier	Token Artifact Creature - Soldier	1/1	
+Creature	R	Soldier	Token Creature - Soldier	1/1	
+Creature	R	Soldier	Token Creature - Soldier	2/2	
+Creature	R	Soldier	Token Creature - Soldier	2/2	Firebending 1 (Whenever this token attacks, add {R}. This mana lasts until end of combat.)
+Creature	W	Soldier	Token Creature - Human	*/*	
+Creature	W	Soldier	Token Enchantment Creature - Soldier	1/1	
+Creature	W	Soldier	Token Creature - Soldier	1/1	
+Creature	W	Soldier	Token Creature - Soldier	1/1	Lifelink
+Creature	W	Soldier	Token Creature - Soldier	1/2	Defender
+Creature	W	Soldier	Token Creature - Soldier	2/2	
+Creature	W	Soldier	Token Creature - Soldier	2/2	Vigilance
+Creature	WR	Soldier	Token Creature - Soldier	1/1	
+Creature	WR	Soldier	Token Creature - Soldier	1/1	Haste
+Creature	W	Soldier Ally	Token Creature - Soldier Ally	1/1	
+Creature	W	Space Marine Devastator	Token Creature - Astartes Warrior	3/3	When Space Marine Devastator enters the battlefield, destroy up to one target artifact or enchantment.
+Creature		Spacecraft Illusion	Token Artifact Creature - Spacecraft Illusion	4/3	Flying
+Creature	R	Spark Elemental	Token Creature - Elemental	3/1	Trample, haste\nAt the beginning of the end step, sacrifice Spark Elemental.
+Creature	R	Spawn	Token Creature - Spawn	3/3	
+Creature	R	Spellgorger Weird	Token Creature - Weird	2/2	Whenever you cast a noncreature spell, put a +1/+1 counter on this creature.\n(This token's mana cost is {2}{R}.)
+Creature	U	Sphinx	Token Creature - Sphinx	4/4	Flying
+Creature	WU	Sphinx	Token Creature - Sphinx	4/4	Flying, vigilance
+Creature	B	Spider	Token Creature - Spider	2/1	Menace, reach
+Creature	B	Spider	Token Creature - Spider	2/4	Reach
+Creature	BG	Spider	Token Creature - Spider	2/1	Menace, reach
+Creature	G	Spider	Token Creature - Spider	1/2	Reach
+Creature	G	Spider	Token Enchantment Creature - Spider	1/3	Reach
+Creature	G	Spider	Token Creature - Spider	2/1	Reach
+Creature	G	Spider	Token Creature - Spider	2/2	Reach
+Creature		Spirit	Token Creature - Spirit	1/1	
+Creature		Spirit	Token Creature - Spirit	1/1	This token can't block or be blocked by non-Spirit creatures.
+Creature		Spirit	Token Creature - Spirit	2/2	
+Creature	G	Spirit	Token Creature - Spirit	*/*	
+Creature	G	Spirit	Token Creature - Spirit	4/5	
+Creature	R	Spirit	Token Creature - Spirit	2/2	Menace (This creature can't be blocked except by two or more creatures.)
+Creature	U	Spirit	Token Creature - Spirit	*/*	Flying
+Creature	U	Spirit	Token Creature - Spirit	1/1	Flying
+Creature	U	Spirit	Token Creature - Spirit	2/2	Vigilance\nWhenever you draw a card, put a +1/+1 counter on this creature.
+Creature	W	Spirit	Token Creature - Spirit	*/*	
+Creature	W	Spirit	Token Creature - Spirit	1/1	
+Creature	W	Spirit	Token Creature - Spirit	1/1	Flying
+Creature	W	Spirit	Token Creature - Spirit	2/2	
+Creature	W	Spirit	Token Creature - Spirit	2/2	Flying
+Creature	W	Spirit	Token Creature - Spirit	3/1	Flying
+Creature	W	Spirit	Token Creature - Spirit	3/3	
+Creature	W	Spirit	Token Creature - Spirit	3/3	Flying
+Creature	W	Spirit	Token Creature - Spirit	4/4	Flying
+Creature	WB	Spirit	Token Enchantment Creature - Spirit	*/*	This creature's power and toughness are each equal to the number of experience counters you have.
+Creature	WB	Spirit	Token Creature - Spirit	1/1	Flying
+Creature	WR	Spirit	Token Creature - Spirit	2/2	
+Creature	WR	Spirit	Token Creature - Spirit	3/2	
+Creature	W	Spirit Cleric	Token Creature - Spirit Cleric	*/*	This creature's power and toughness are each equal to the number of Spirits you control.
+Creature	U	Spirit Sorcerer	Token Enchantment Creature - Spirit Sorcerer	3/3	Flying
+Creature	BG	Spirit Warrior	Token Creature - Spirit Warrior	*/*	
+Creature	U	Splash Lasher	Token Creature - Frog Wizard	1/1	When this creature enters, tap up to one target creature and put a stun counter on it.\n(This token's mana cost is {3}{U}.)
+Creature	U	Squid	Token Creature - Squid	1/1	Islandwalk (This creature can't be blocked as long as defending player controls an Island.)
+Creature	G	Squirrel	Token Creature - Squirrel	1/1	
+Creature	RG	Stangg Twin	Token Legendary Creature - Human Warrior	3/4	
+Creature	B	Starscape Cleric	Token Creature - Bat Cleric	1/1	Flying\nThis creature can't block.\nWhenever you gain life, each opponent loses 1 life.\n(This token's mana cost is {1}{B}.)
+Creature	B	Steadfast Sentinel	Token Creature - Zombie Human Cleric	4/4	Vigilance
+Creature	R	Steampath Charger	Token Creature - Lizard Warlock	1/1	When this creature dies, it deals 1 damage to target player.\n(This token's mana cost is {1}{R}.)
+Creature	W	Steelburr Champion	Token Creature - Mouse Soldier	1/1	Vigilance\nWhenever an opponent casts a noncreature spell, put a +1/+1 counter on this creature. (This token's mana cost is {2}{W}.)
+Creature		Stone Boulder	Token Artifact Creature - Wall	3/1	Defender
+Creature	U	Storm Crow	Token Creature - Bird	1/2	Flying
+Creature	B	Sunscourge Champion	Token Creature - Zombie Human Wizard	4/4	When Sunscourge Champion enters the battlefield, you gain life equal to its power.
+Creature	R	Survivor	Token Creature - Survivor	1/1	
+Creature	W	Tah-Crop Skirmisher	Token Creature - Zombie Naga Warrior	2/1	
+Creature	G	Tarmogoyf	Token Creature - Lhurgoyf	*/1+*	Tarmogoyf's power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.\n(This token's mana cost is {1}{G}.)
+Creature		Teddy Bear	Token Creature - Teddy Bear	2/2	
+Creature	W	Temmet, Vizier of Naktamun	Token Creature - Zombie Human Cleric	2/2	Temmet, Vizier of Naktamun is legendary.\nAt the beginning of combat on your turn, target creature token you control gets +1/+1 until end of turn and can't be blocked this turn.
+Creature	G	Tender Wildguide	Token Creature - Possum Druid	1/1	{T}: Add one mana of any color.\n{T}: Put a +1/+1 counter on this creature.\n(This token's mana cost is {1}{G}.)
+Creature	U	Tentacle	Token Creature - Tentacle	1/1	
+Creature	B	The Atropal	Token Legendary Creature - God Horror	4/4	Deathtouch
+Creature		The Hollow Sentinel	Token Legendary Artifact Creature - Phyrexian Golem	3/3	
+Creature	G	The Tiger God	Token Legendary Creature - Cat God	4/4	The Tiger God can't be blocked by more than one creature.
+Creature	B	The Void	Token Legendary Creature - Horror Villain	5/5	Flying, indestructible\nThe Void attacks each combat if able.
+Creature		Thopter	Token Artifact Creature - Thopter	0/0	Flying
+Creature		Thopter	Token Artifact Creature - Thopter	1/1	Flying
+Creature	U	Thopter	Token Artifact Creature - Thopter	1/1	Flying
+Creature	B	Thornplate Intimidator	Token Creature - Rat Rogue	1/1	When this creature enters, target opponent loses 3 life unless they sacrifice a nonland permanent or discard a card.\n(This token's mana cost is {3}{B}.)
+Creature	B	Thrull	Token Creature - Thrull	0/1	
+Creature	B	Thrull	Token Creature - Thrull	1/1	
+Creature	U	Thundertrap Trainer	Token Creature - Otter Wizard	1/1	When this creature enters, look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.\n(This token's mana cost is {1}{U}.)
+Creature	B	Timeless Dragon	Token Creature - Zombie Dragon	4/4	Flying
+Creature	B	Timeless Witness	Token Creature - Zombie Human Shaman	4/4	When Timeless Witness enters the battlefield, return target card from your graveyard to your hand.
+Creature	G	Tiny	Token Legendary Creature - Dog Detective	2/2	Trample
+Creature	W	Toy	Token Artifact Creature - Toy	1/1	
+Creature	G	Treefolk	Token Creature - Treefolk	*/*	
+Creature	G	Treefolk	Token Creature - Treefolk	*/*	Reach\nThis creature's power and toughness are each equal to the number of lands you control.
+Creature	G	Treefolk	Token Creature - Treefolk	3/4	Reach
+Creature	G	Treefolk Shaman	Token Creature - Treefolk Shaman	2/5	
+Creature	G	Treefolk Warrior	Token Creature - Treefolk Warrior	*/*	This creature's power and toughness are each equal to the number of Forests you control.
+Creature		Tribble	Token Creature - Tribble	1/1	This token can't block.
+Creature		Triskelavite	Token Artifact Creature - Triskelavite	1/1	Flying
+Creature	G	Troll Warrior	Token Creature - Troll Warrior	4/4	Trample
+Creature	W	Trueheart Duelist	Token Creature - Zombie Human Warrior	2/2	Trueheart Duelist can block an additional creature each combat.
+Creature		Tuktuk the Returned	Token Artifact Creature - Goblin Golem	5/5	Tuktuk the Returned is legendary.
+Creature	G	Tyranid	Token Creature - Tyranid	1/1	
+Creature	G	Tyranid	Token Creature - Tyranid	5/5	
+Creature	U	Tyranid Gargoyle	Token Creature - Tyranid Gargoyle	1/1	Flying
+Creature	G	Tyranid Warrior	Token Creature - Tyranid Warrior	3/3	Trample
+Creature	W	Ultramarines Honour Guard	Token Creature - Astartes Warrior	2/2	Other creatures you control get +1/+1.
+Creature	W	Unwavering Initiate	Token Creature - Zombie Human Warrior	3/2	Vigilance
+Creature		Urzan Automaton	Token Creature - Urzan Automaton	*/*	
+Creature	B	Vampire	Token Creature - Vampire	*/*	
+Creature	B	Vampire	Token Creature - Vampire	1/1	
+Creature	B	Vampire	Token Creature - Vampire	1/1	Lifelink
+Creature	B	Vampire	Token Creature - Vampire	2/2	Flying
+Creature	B	Vampire	Token Creature - Vampire	2/3	Flying, lifelink
+Creature	BR	Vampire	Token Creature - Vampire	3/1	Trample, lifelink, haste
+Creature	W	Vampire	Token Creature - Vampire	1/1	Lifelink
+Creature	W	Vampire	Token Creature - Vampire	1/1	Lifelink (Damage dealt by this creature also causes you to gain that much life.)
+Creature	WB	Vampire	Token Creature - Vampire	1/1	Lifelink
+Creature	WB	Vampire Demon	Token Creature - Vampire Demon	4/3	Flying
+Creature	B	Vampire Knight	Token Creature - Vampire Knight	1/1	Lifelink
+Creature	B	Vampire Rogue	Token Creature - Vampire Rogue	1/1	Lifelink
+Creature	U	Vanguard Suppressor	Token Creature - Astartes Warrior	3/2	Flying\nWhenever Vanguard Suppressor deals combat damage to a player, draw a card.
+Creature	G	Varmint	Token Creature - Varmint	2/1	
+Creature	B	Vecna	Token Legendary Creature - Zombie God	8/8	Indestructible
+Creature	B	Villain	Token Creature - Villain	2/1	Menace
+Creature	W	Vizier of Many Faces	Token Creature - Zombie Shapeshifter Cleric	0/0	You may have Vizier of Many Faces enter the battlefield as a copy of any creature on the battlefield, except has no mana cost, it's white, and it's a Zombie in addition to its other types.
+Creature	WG	Voja	Token Legendary Creature - Wolf	2/2	
+Creature	WG	Voja Fenstalker	Token Legendary Creature - Wolf	5/5	Trample
+Creature	WG	Voja, Friend to Elves	Token Legendary Creature - Wolf	3/3	
+Creature	B	Walker	Token Creature - Zombie	2/2	
+Creature		Wall	Token Creature - Wall	0/3	Defender, reach
+Creature		Wall	Token Artifact Creature - Wall	0/4	Defender
+Creature		Wall	Token Creature - Wall	0/4	Defender
+Creature	U	Wall	Token Creature - Wall	5/5	Defender
+Creature	W	Wall	Token Creature - Wall	0/3	Defender
+Creature	W	Wall	Token Creature - Wall	0/4	Defender
+Creature	W	Wall	Token Creature - Wall	0/4	Defender, flying
+Creature	W	Wall	Token Creature - Wall	1/3	Defender
+Creature	W	Warren Warleader	Token Creature - Rabbit Knight	1/1	Whenever you attack, choose one -\n* Create a 1/1 white Rabbit creature token that's tapped and attacking.\n* Attacking creatures you control get +1/+1 until end of turn.\n(This token's mana cost is {2}{W}{W}.)
+Creature	B	Warrior	Token Creature - Warrior	2/1	
+Creature	R	Warrior	Token Creature - Warrior	1/1	
+Creature	W	Warrior	Token Creature - Warrior	1/1	
+Creature	W	Warrior	Token Creature - Warrior	1/1	Vigilance
+Creature	WR	Warrior	Token Creature - Warrior	3/2	Whenever this creature and at least one other creature token attack, put a +1/+1 counter on this creature.
+Creature		Wasp	Token Artifact Creature - Insect	1/1	Flying
+Creature	U	Weird	Token Creature - Weird	3/3	Defender, flying
+Creature	UR	Weird	Token Creature - Weird	*/*	
+Creature	U	Whale	Token Creature - Whale	6/6	When this creature dies, create a 9/9 blue Kraken creature token.
+Creature		Wild Maenads	Creature - Human Reveler	3/1	First strike\nHero's Reward - When Wild Maenads leaves the battlefield, each player gains 3 life.
+Creature	B	Wizard	Token Creature - Wizard	0/1	Whenever you cast a noncreature spell, this token deals 1 damage to each opponent.
+Creature	R	Wizard	Token Creature - Wizard	1/1	{T}: Add {R}. Spend this mana only to cast a planeswalker spell.
+Creature	U	Wizard	Token Creature - Wizard	1/1	{1}, Sacrifice this creature: Counter target noncreature spell unless its controller pays {1}.
+Creature	U	Wizard	Token Creature - Wizard	2/2	
+Creature	B	Wolf	Token Creature - Wolf	1/1	Deathtouch
+Creature	BG	Wolf	Token Creature - Wolf	2/2	When this creature dies, put a loyalty counter on each Garruk you control.
+Creature	G	Wolf	Token Creature - Wolf	2/2	
+Creature	R	Wolf	Token Creature - Wolf	3/2	
+Creature	BG	Worm	Token Creature - Worm	1/1	
+Creature	RG	Worm	Token Creature - Worm	2/2	This token can't block.
+Creature	B	Wraith	Token Creature - Wraith	3/3	Menace
+Creature		Wurm	Token Artifact Creature - Wurm	3/3	Deathtouch
+Creature		Wurm	Token Artifact Creature - Wurm	3/3	Lifelink
+Creature	B	Wurm	Token Creature - Wurm	6/6	Trample
+Creature	G	Wurm	Token Creature - Wurm	4/4	
+Creature	G	Wurm	Token Creature - Wurm	5/5	
+Creature	G	Wurm	Token Creature - Wurm	5/5	Trample
+Creature	G	Wurm	Token Creature - Wurm	6/6	
+Creature		Xenagos Ascended	Legendary Enchantment Creature - God	6/5	Xenagos Ascended can't leave the battlefield as long as a Reveler is on the battlefield.\nWhen Xenagos Ascended leaves the battlefield, each player wins the game.
+Creature	G	Zabu	Token Legendary Creature - Cat	2/2	Landfall - Whenever a land you control enters, put a +1/+1 counter on Zabu.
+Creature	W	Zephyrim	Token Creature - Human Warrior	3/3	Flying, vigilance
+Creature		Zombie	Token Artifact Creature - Zombie	3/3	
+Creature	B	Zombie	Token Creature - Zombie	*/*	
+Creature	B	Zombie	Token Enchantment Creature - Zombie	2/2	
+Creature	B	Zombie	Token Creature - Zombie	2/2	
+Creature	B	Zombie	Token Creature - Zombie	2/2	Decayed (This creature can't block. When it attacks, sacrifice it at end of combat.)
+Creature	U	Zombie	Token Creature - Zombie	*/*	
+Creature	UB	Zombie	Token Creature - Zombie	*/*	Menace (This creature can't be blocked except by two or more creatures.)
+Creature	W	Zombie	Token Creature - Zombie	1/1	
+Creature	B	Zombie Army	Token Creature - Zombie Army	0/0	
+Creature	B	Zombie Berserker	Token Creature - Zombie Berserker	2/2	
+Creature	B	Zombie Druid	Token Creature - Zombie Druid	2/2	
+Creature	B	Zombie Employee	Token Creature - Zombie Employee	2/2	
+Creature	B	Zombie Giant	Token Creature - Zombie Giant	5/5	
+Creature	B	Zombie Horror	Token Creature - Zombie Horror	*/*	
+Creature	B	Zombie Knight	Token Creature - Zombie Knight	2/2	Menace (This creature can't be blocked except by two or more creatures.)
+Creature	B	Zombie Mutant	Token Creature - Zombie Mutant	2/2	
+Creature	UB	Zombie Rogue	Token Creature - Zombie Rogue	2/2	
+Creature	B	Zombie Warrior	Token Creature - Zombie Warrior	4/4	Vigilance
+Creature	UB	Zombie Wizard	Token Creature - Zombie Wizard	1/1	
+Artifact		Axe	Token Artifact - Equipment		Equipped creature gets +1/+0.\nEquip {2} ({2}: Attach to target creatre you control. Equip only as a sorcery.)
+Artifact		Blood	Token Artifact - Blood		{1}, {T}, Discard a card, Sacrifice this token: Draw a card.
+Artifact		Clue	Token Artifact - Clue		{2}, Sacrifice this artifact: Draw a card.
+Artifact		Clue	Token Artifact - Clue		{2}, Sacrifice this token: Draw a card.
+Artifact		Cragflame	Token Legendary Artifact - Equipment		Equipped creature gets +1/+1 and has vigilance, trample, and haste.\nEquip {2}
+Artifact		Etherium Cell	Token Artifact		{T}, Sacrifice this artifact: Add one mana of any color.
+Artifact	R	Feather	Token Artifact		{1}, Sacrifice Feather: Return target Phoenix card from your graveyard to the battlefield tapped.
+Artifact		Food	Token Artifact - Food		{2}, {T}, Sacrifice this token: You gain 3 life.
+Artifact		Gold	Token Artifact - Gold		Sacrifice this token: Add one mana of any color.
+Artifact	RG	Heartwood	Token Artifact - Heartwood		{T}: Add {R} or {G}.
+Artifact	W	Icingdeath, Frost Tongue	Token Legendary Artifact - Equipment		Equipped creature gets +2/+0.\nWhenever equipped creature attacks, tap target creature defending player controls.\nEquip {2}
+Artifact		Icy Manalith	Token Snow Artifact		{T}: Add one mana of any color.
+Artifact		Incubator	Token Artifact - Incubator		{2}: Transform this artifact.
+Artifact		Junk	Token Artifact - Junk		{T}, Sacrifice this artifact: Exile the top card of your library. You may play that card this turn. Activate only as a sorcery.
+Artifact		Land Mine	Token Artifact		{R}, Sacrifice this artifact: This artifact deals 2 damage to target attacking creature without flying.
+Artifact		Lander	Token Artifact - Lander		{2}, {T}, Sacrifice this token: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.
+Artifact		Lotus	Token Artifact		{T}, Sacrifice this token: Add three mana of any one color.
+Artifact		Map	Token Artifact - Map		{1}, {T}, Sacrifice this artifact: Target creature you control explores. Activate only as a sorcery. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on that creature, then put the card back or put it into your graveyard.)
+Artifact		Meteorite	Token Artifact		When Meteorite enters the battlefield, it deals 2 damage to any target.\n{T}: Add one mana of any color.
+Artifact		Munitions	Token Artifact		When this token leaves the battlefield, it deals 2 damage to any target.
+Artifact		Mutagen	Token Artifact - Mutagen		{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery.
+Artifact		Nalaar Aetherjet	Token Artifact - Vehicle	*/*	Flying\nCrew 2 (Tap any number of creatures you control with total power 2 or more: This token becomes an artifact creature until end of turn.)
+Artifact		Neuroflux Heirloom	Token Artifact - Equipment		Equipped creature gets +1/+1.\nEquip {2}
+Artifact		Powerstone	Token Artifact - Powerstone		{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.
+Artifact		Replicated Ring	Token Snow Artifact		{T}: Add one mana of any color.
+Artifact		Rock	Token Artifact - Equipment		Equipped creature has "{1}, {T}, Sacrifice Rock: This creature deals 2 damage to any target."\nEquip {1}
+Artifact		Scrap	Token Artifact		
+Artifact		Stoneforged Blade	Token Artifact - Equipment		Indestructible\nEquipped creature gets +5/+5 and has double strike.\nEquip {0}
+Artifact		Sturdy Shield	Token Artifact - Equipment		Equipped creature gets +1/+2.\nEquip {2} ({2}: Attach to target creature you control. Equip only as a sorcery.)
+Artifact		Sword	Token Artifact - Equipment		Equipped creature gets +1/+1\nEquip {2}
+Artifact		Tamiyo's Notebook	Token Legendary Artifact		Spells you cast cost {2} less to cast.\n{T}: Draw a card.
+Artifact		The Blackjack	Token Legendary Artifact - Vehicle	3/3	Flying, crew 2
+Artifact		Treasure	Token Artifact - Treasure		{T}, Sacrifice this token: Add one mana of any color.
+Artifact		Vehicle	Token Artifact - Vehicle	3/2	Crew 1 (Tap any number of creatures you control with total power 1 or more: This token becomes an artifact creature until end of turn.)
+Artifact		Vibranium	Token Artifact - Vibranium		Indestructible\n{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.
+Artifact		Volo's Journal	Token Legendary Artifact		Hexproof\nWhenever you cast a creature spell, note one of its creature types that hasn't been noted for this artifact.
+Artifact		Wasteland Survival Guide	Token Artifact - Equipment		Equipped creature gets +1/+1 for each quest counter among permanents you control.\nEquip {1}
+Enchantment	W	Contract	Token Enchantment - Aura		Enchant creature\nWhenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one of your opponents. Otherwise, its controller loses 2 life.
+Enchantment	R	Mark of the Rani	Token Enchantment - Aura		Enchant creature\nEnchanted creature gets +2/+2 and is goaded.
+Enchantment	W	Mask	Token Enchantment - Aura		Enchant permanent\nTotem armor (If enchanted permanent would be destroyed, instead remove all damage from it and destroy this Aura.)
+Enchantment	G	Settlement	Token Enchantment - Aura		Enchant Land\nEnchanted land has "{T}: Add one mana of any color."
+Enchantment		Shard	Token Enchantment - Shard		{2}, Sacrifice this enchantment: Scry 1, then draw a card.
+Enchantment	R	Smoke Blessing	Token Enchantment - Aura		Enchant creature\nWhen enchanted creature dies, it deals 1 damage to its controller and you create a Treasure token.
+Emblem		Ajani Resolute Emblem	Emblem		Creatures you control get +2/+2.
+Emblem		Ajani Steadfast Emblem	Emblem - Ajani		If a source would deal damage to you or a planeswalker you control, prevent all but 1 of that damage.
+Emblem		Ajani, Adversary of Tyrants Emblem	Emblem - Ajani		At the beginning of your end step, create three 1/1 white Cat creature tokens with lifelink.
+Emblem		Ajani, Sleeper Agent Emblem	Emblem		Whenever you cast a creature or planeswalker spell, target opponent gets two poison counters.
+Emblem		Arlinn, Embraced by the Moon Emblem	Emblem - Arlinn		Creatures you control have haste and "{T}: This creature deals damage equal to its power to any target."
+Emblem		Basri Ket Emblem	Emblem		At the beginning of combat on your turn, create a 1/1 white Soldier creature token, then put a +1/+1 counter on each creature you control.
+Emblem		Chandra, Awakened Inferno Emblem	Emblem		At the beginning of your upkeep, this emblem deals 1 damage to you.
+Emblem		Chandra, Chill of Compliance Emblem	Emblem		Whenever you cast a spell, draw a card.
+Emblem		Chandra, Dressed to Kill Emblem	Emblem		Whenever you cast a red spell, this emblem deals X damage to any target, where X is the amount of mana spent to cast that spell.
+Emblem		Chandra, Roaring Flame Emblem	Emblem - Chandra		At the beginning of your upkeep, this emblem deals 3 damage to you.
+Emblem		Chandra, Spark Hunter Emblem	Emblem		Whenever an artifact you control enters, this emblem deals 3 damage to any target.
+Emblem		Chandra, Torch of Defiance Emblem	Emblem - Chandra		Whenever you cast a spell, this emblem deals 5 damage to any target.
+Emblem		Dack Fayden Emblem	Emblem - Dack		Whenever you cast a spell that targets one or more permanents, gain control of those permanents.
+Emblem		Daretti, Scrap Savant Emblem	Emblem - Daretti		Whenever an artifact is put into your graveyard from the battlefield, return that card to the battlefield at the beginning of the next end step.
+Emblem		Domri Rade Emblem	Emblem - Domri		Creatures you control have double strike, trample, hexproof, and haste.
+Emblem		Domri, Chaos Bringer Emblem	Emblem - Domri		At the beginning of each end step, create a 4/4 red and green Beast creature token with trample.
+Emblem		Dovin Baan Emblem	Emblem - Dovin		Your opponents can't untap more than two permanents during their untap steps.
+Emblem		Ellywick Tumblestrum Emblem	Emblem - Ellywick		Creatures you control have trample and haste and get +2/+2 for each differently named dungeon you've completed.
+Emblem		Elspeth, Knight-Errant Emblem	Emblem - Elspeth		Artifacts, creatures, enchantments, and lands you control have indestructible.
+Emblem		Elspeth, Sun's Champion Emblem	Emblem - Elspeth		Creatures you control get +2/+2 and have flying.
+Emblem		Garruk, Apex Predator Emblem	Emblem - Garruk		Whenever a creature attacks you, it gets +5/+5 and gains trample until end of turn.
+Emblem		Garruk, Caller of Beasts Emblem	Emblem - Garruk		Whenever you cast a creature spell, you may search your library for a creature card, put it onto the battlefield, then shuffle your library.
+Emblem		Garruk, Cursed Huntsman Emblem	Emblem		Creatures you control get +3/+3 and have trample.
+Emblem		Garruk, Unleashed Emblem	Emblem		At the beginning of your end step, you may search your library for a creature card, put it onto the battlefield, then shuffle your library.
+Emblem		Gideon of the Trials Emblem	Emblem - Gideon		As long as you control a Gideon planeswalker, you can't lose the game and your opponents can't win the game.
+Emblem		Gideon, Ally of Zendikar Emblem	Emblem - Gideon		Creatures you control get +1/+1.
+Emblem		Huatli, Radiant Champion Emblem	Emblem - Huatli		Whenever a creature enters the battlefield under your control, you may draw a card.
+Emblem		Jace, Telepath Unbound Emblem	Emblem - Jace		Whenever you cast a spell, target opponent puts the top five cards of their library into their graveyard.
+Emblem		Jace, Unraveler of Secrets Emblem	Emblem - Jace		Whenever an opponent casts their first spell each turn, counter that spell.
+Emblem		Jaya Ballard Emblem	Emblem - Jaya		You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.
+Emblem		Jaya, Fiery Negotiator Emblem	Emblem		Whenever you cast a red instant or sorcery spell, copy it twice. You may choose new targets for the copies.
+Emblem		Kaito Shizuki Emblem	Emblem		Whenever a creature you control deals combat damage to a player, search your library for a blue or black creature card, put it onto the battlefield, then shuffle.
+Emblem		Kaito, Bane of Nightmares Emblem	Emblem		Ninjas you control get +1/+1.
+Emblem		Kaito, Cunning Infiltrator Emblem	Emblem		Whenever a player casts a spell, you create a 2/1 blue Ninja creature token.
+Emblem		Kaya the Inexorable Emblem	Emblem		At the beginning of your upkeep, you may cast a legendary spell from your hand, from your graveyard, or from among cards you own in exile without paying its mana cost.
+Emblem		Kiora, Master of the Depths Emblem	Emblem - Kiora		Whenever a creature enters the battlefield under your control, you may have it fight target creature.
+Emblem		Kiora, the Crashing Wave Emblem	Emblem - Kiora		At the beginning of your end step, create a 9/9 blue Kraken creature token.
+Emblem		Koth of the Hammer Emblem	Emblem - Koth		Mountains you control have '{T}: This land deals 1 damage to any target.'
+Emblem		Koth, Fire of Resistance Emblem	Emblem		Whenever a Mountain enters the battlefield under your control, this emblem deals 4 damage to any target.
+Emblem		Liliana of the Dark Realms Emblem	Emblem - Liliana		Swamps you control have '{T}: Add {B}{B}{B}{B}.'
+Emblem		Liliana, Defiant Necromancer Emblem	Emblem - Liliana		Whenever a creature dies, return it to the battlefield under your control at the beginning of the next end step.
+Emblem		Liliana, the Last Hope Emblem	Emblem - Liliana		At the beginning of your end step, create X 2/2 black Zombie creature tokens, where X is two plus the number of Zombies you control.
+Emblem		Liliana, Waker of the Dead Emblem	Emblem		At the beginning of combat on your turn, put target creature card from a graveyard onto the battlefield under your control. It gains haste.
+Emblem		Lolth, Spider Queen Emblem	Emblem - Lolth		Whenever an opponent is dealt combat damage by one or more creatures you control, if that player lost less than 8 life this turn, they lose life equal to the difference.
+Emblem		Lukka, Wayward Bonder Emblem	Emblem		Whenever a creature enters the battlefield under your control, it deals damage equal to its power to any target.
+Emblem		Mordenkainen Emblem	Emblem - Mordenkainen		You have no maximum hand size.
+Emblem		Mu Yanling, Sky Dancer Emblem	Emblem		Islands you control have "{T}: Draw a card."
+Emblem		Narset of the Ancient Way Emblem	Emblem		Whenever you cast a noncreature spell, this emblem deals 2 damage to any target.
+Emblem		Narset Transcendent Emblem	Emblem - Narset		Your opponents can't cast noncreature spells.
+Emblem		Nissa, Vital Force Emblem	Emblem - Nissa		Whenever a land enters the battlefield under your control, you may draw a card.
+Emblem		Nissa, Who Shakes the World Emblem	Emblem - Nissa		Lands you control have indestructible.
+Emblem		Ob Nixilis of the Black Oath Emblem	Emblem - Nixilis		{1}{B}, Sacrifice a creature: You gain X life and draw X cards, where X is the sacrificed creature's power.
+Emblem		Ob Nixilis Reignited Emblem	Emblem - Nixilis		Whenever a player draws a card, you lose 2 life.
+Emblem		Oko, Shadowmoor Scion Emblem	Emblem		Creatures you control of the chosen type get +3/+3 and have vigilance and hexproof.
+Emblem		Professor Dellian Fel Emblem	Emblem		Whenever you gain life, target opponent loses that much life.
+Emblem		Ral, Crackling Wit Emblem	Emblem		Instant and sorcery spells you cast have storm.
+Emblem		Ral, Izzet Viceroy Emblem	Emblem - Ral		Whenever you cast an instant or sorcery spell, this emblem deals 4 damage to any target and you draw two cards.
+Emblem		Rowan Kenrith Emblem	Emblem - Rowan		Whenever you activate an ability that isn't a mana ability, copy it. You may choose new targets for the copy.
+Emblem		Rowan, Scholar of Sparks Emblem	Emblem		Whenever you cast an instant or sorcery spell, you may pay {2}. If you do, copy that spell. You may choose new targets for the copy.
+Emblem		Saheeli, Filigree Master Emblem	Emblem		Artifact creatures you control get +1/+1.\nArtifact spells you cast cost {1} less to cast.
+Emblem		Sarkhan, the Dragonspeaker Emblem	Emblem - Sarkhan		At the beginning of your draw step, draw two additional cards.\nAt the beginning of your end step, discard your hand.
+Emblem		Sephiroth, One-Winged Angel Emblem	Emblem		Whenever a creature dies, target opponent loses 1 life and you gain 1 life.
+Emblem		Serra the Benevolent Emblem	Emblem - Serra		If you control a creature, damage that would reduce your life total to less than 1 reduces it to 1 instead.
+Emblem		Sorin, Lord of Innistrad Emblem	Emblem - Sorin		Creatures you control get +1/+0.
+Emblem		Sorin, Solemn Visitor Emblem	Emblem - Sorin		At the beginning of each opponent's upkeep, that player sacrifices a creature.
+Emblem		Tamiyo, Field Researcher Emblem	Emblem - Tamiyo		You may cast nonland cards from your hand without paying their mana costs.
+Emblem		Tamiyo, Seasoned Scholar Emblem	Emblem		You have no maximum hand size.
+Emblem		Tamiyo, the Moon Sage Emblem	Emblem - Tamiyo		You have no maximum hand size.\nWhenever a card is put into your graveyard from anywhere, you may return it to your hand.
+Emblem		Teferi Akosa of Zhalfir Emblem	Emblem		Knights you control get +1/+0 and have ward {1}.
+Emblem		Teferi's Talent Emblem	Emblem		You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant.
+Emblem		Teferi, Hero of Dominaria Emblem	Emblem - Teferi		Whenever you draw a card, exile target permanent an opponent controls.
+Emblem		Teferi, Temporal Archmage Emblem	Emblem - Teferi		You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant.
+Emblem		Teferi, Who Slows the Sunset Emblem	Emblem		Untap all permanents you control during each opponent's untap step.\nYou draw a card during each opponent's draw step.
+Emblem		Tezzeret the Schemer Emblem	Emblem - Tezzeret		At the beginning of combat on your turn, target artifact you control becomes an artifact creature with base power and toughness 5/5.
+Emblem		Tezzeret, Artifice Master Emblem	Emblem - Tezzeret		At the beginning of your end step, search your library for a permanent card, put it onto the battlefield, then shuffle your library.
+Emblem		Tezzeret, Betrayer of Flesh Emblem	Emblem		Whenever an artifact you control becomes tapped, draw a card.
+Emblem		Tezzeret, Cruel Captain Emblem	Emblem		At the beginning of combat on your turn, put three +1/+1 counters on target artifact you control. If it's not a creature, it becomes a 0/0 Robot artifact creature.
+Emblem		The Capitoline Triad Emblem	Emblem		Creatures you control have base power and toughness 9/9.
+Emblem		The Ring	Emblem		Your Ring-bearer is legendary and can't be blocked by creatures with greater power.\nWhenever your Ring-bearer attacks, draw a card, then discard a card.\nWhenever your Ring-bearer becomes blocked by a creature, that creature's controller sacrifices it at end of combat.\nWhenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life.
+Emblem		Tibalt, Cosmic Impostor Emblem	Emblem		You may play cards exiled with Tibalt, Cosmic Impostor, and you may spend mana as though it were mana of any color to cast those spells.
+Emblem		Tyvar Kell Emblem	Emblem		Whenever you cast an Elf spell, it gains haste until end of turn and you draw two cards.
+Emblem		Venser, the Sojourner Emblem	Emblem - Venser		Whenever you cast a spell, exile target permanent.
+Emblem		Vivien Reid Emblem	Emblem - Vivien		Creatures you control get +2/+2 and have vigilance, trample, and indestructible.
+Emblem		Vraska, Golgari Queen Emblem	Emblem - Vraska		Whenever a creature you control deals combat damage to a player, that player loses the game.
+Emblem		Will Kenrith Emblem	Emblem - Will		Whenever you cast an instant or sorcery spell, copy it. You may choose new targets for the copy.
+Emblem		Wrenn and Realmbreaker Emblem	Emblem		You may play lands and cast permanent spells from your graveyard.
+Emblem		Wrenn and Seven Emblem	Emblem		You have no maximum hand size.
+Emblem		Wrenn and Six Emblem	Emblem - Wrenn		Instant and sorcery cards in your graveyard have retrace. (You may cast instant and sorcery cards from your graveyard by discarding a land card in addition to paying their other costs.)
+Emblem		Zariel, Archduke of Avernus Emblem	Emblem - Zariel		At the end of the first combat phase on your turn, untap target creature you control. After this phase, there is an additional combat phase.
+Other		City's Blessing	Card		
+Other		Copy	Token		
+Other		Copy	Token		(This token can be used to represent a token that's a copy of a permanent.)
+Other		Day	Card		(If it becomes day or night or if a daybound permanent enters the battlefield, track day/night for the rest of the game.)\nAs it becomes day, transform all nightbound permanents.\nIf a player casts no spells during their own turn, it becomes night next turn.
+Other		Day Vs. Night	Card		2 players | 2 packs | 5 minutes\nOBJECTIVE:\nBecome a defender of the day or a monster of the night in this rock-paper-scissors-style game.\nGET READY:\nRandomly determine who will use the power of **Day** and who will use the power of **Night**. Each player opens a booster and sets aside any cards without Magic card backs.\nLET'S PLAY:\nPlayers look at their hands, pick three cards, and then place their picked cards in a face down row in front of their opponent's row. Players reveal the pairs of cards from Day player's left to right simultaneously. Winning cards are decided as follows:\n* Red beats green\n* Green beats blue\n* Blue beats red\n* White is always a winning card for the Day player, but it's always a losing card for the Night player\n* Black is always a winning card for the Night player, but it's always a losing card for the Day player.
+Other		Energy Reserve	Card		(Place your energy counters in this area.)
+Other		Everywhere	Token Land		This land is a Plains, Island, Swamp, Mountain, and Forest. ({T}: Add {W}, {U}, {B}, {R}, or {G}.)
+Other		Foretell	Card		(After you foretell a card, you can place the exiled card here. You may cast it on a later turn for its foretell cost.)
+Other	U	Jace	Token Planeswalker - Jace		-1: Surveil 1. (Look at the top card of your library. You may put that card into your graveyard.)\n-3: Draw a card.
+Other		Mutavault	Token Land		{T}: Add {C}.\n{1}: This token becomes a 2/2 creature with all creature types until end of turn. It's still a land.
+Other		New Planet	Token Land - Planet		{T}: Add one mana of any color.
+Other		On an Adventure	Card		After an Adventure resolves, you can place the exiled card here. You may cast the creature from exile.
+Other		Plot	Card		After you plot a card, you may place the exiled card here. You may cast it as a sorcery on a later turn without paying its mana cost.
+Other		Radiation	Card		At the beginning of your precombat main phase, if you have any rad counters, mill that many cards. For each nonland card milled this way, you lose 1 life and a rad counter.
+Other		Roll for Initiative	Card		2+ players | 1+ packs | 5 minutes | d20\nOBJECTIVE:\nAs you enter the room, the terrible dragon opens its eyes and lets out a roar. Everybody... roll for initiative! Roll a d20 and modify the result with some _Magic_ cards to get the highest initiative!\nGET READY:\nOpen a booster and remove all cards without _Magic_ card backs. Use an additional booster for groups of five players or more. Shuffle, then deal the same number of cards to each player. If there are extra cards after dealing, set them aside. Each player then rolls a d20 to determine their *initiative*. In case of a tie, the tied players roll again. The player with the lowest starting initiative goes first.\nLET'S PLAY:\nOn each player's turn, they play a card to modify a player's initiative (see reverse side for card effects). Cards with effects that will be counted at the end of the game should be placed in front of the target player. All other cards go into the discard pile.
+Other		Start Your Engines!	Card		Whenever an opponent loses life during your turn, if your speed is 1 or greater, increase your speed by 1. Max speed is 4. This ability triggers only once each turn.
+Other		The Monarch	Card		At the beginning of your end step, draw a card.\nWhenever a creature deals combat damage to you, its controller becomes the monarch.
+Other		Undercity	Dungeon - Undercity		You can't enter this dungeon unless you "venture into Undercity."\nSecret Entrance - Search your library for a basic land card, reveal it, put it into your hand, then shuffle. (Leads to: Forge, Lost Well)\nForge - Put two +1/+1 counters on target creature. (Leads to: Trap!, Arena)\nLost Well - Scry 2. (Leads to: Arena, Stash)\nTrap! - Target player loses 5 life. (Leads to: Archives)\nArena - Goad target creature. (Leads to: Archives, Catacombs)\nStash - Create a Treasure token. (Leads to: Catacombs)\nArchives - Draw a card. (Leads to: Throne of the Dead Three)\nCatacombs - Create a 4/1 black Skeleton creature token with menace. (Leads to: Throne of the Dead Three)\nThrone of the Dead Three - Reveal the top ten cards of your library. Put a creature card from among them onto the battlefield with three +1/+1 counters on it. It gains hexproof until your next turn. Then shuffle.

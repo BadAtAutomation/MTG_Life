@@ -91,6 +91,7 @@ void Tracker::tap(int x, int y) {
                 leaveSideScreen();
             }
             break;
+        case Screen::Tokens: tapTokens(x, y); break;
         case Screen::Wifi: tapWifi(x, y); break;
         case Screen::WifiKeys: tapWifiKeys(x, y); break;
         case Screen::Link: tapLink(x, y); break;
@@ -313,7 +314,7 @@ bool Tracker::tick(uint32_t nowMs) {
 // The button along the bottom of the setup screens: join info or back.
 static constexpr int FOOT_X = 70, FOOT_W = 180;
 // On the mode screen: phones, linked boards and settings.
-static constexpr int THIRD_W = 100;
+static constexpr int THIRD_W = 74;
 static constexpr int thirdX(int i) { return 6 + i * (THIRD_W + 4); }
 
 static const char* const NUMBERS[] = {"0", "1", "2", "3", "4", "5", "6"};
@@ -434,11 +435,13 @@ void Tracker::setupBack() {
 
 void Tracker::tapSetup(int x, int y) {
     if (_step == SetupStep::Mode) {
-        const Screen targets[] = {Screen::Phones, Screen::Link, Screen::Settings};
-        for (int i = 0; i < 3; i++) {
+        const Screen targets[] = {Screen::Tokens, Screen::Phones, Screen::Link, Screen::Settings};
+        for (int i = 0; i < 4; i++) {
+            if (i == 0 && !_tokens) continue;
             if (Rect{thirdX(i), FOOT_Y, THIRD_W, FOOT_H}.contains(x, y)) {
                 _confirming = -1;
-                _screen = targets[i];
+                if (i == 0) openTokens();
+                else _screen = targets[i];
                 return;
             }
         }
@@ -553,20 +556,21 @@ enum MenuItem {
     MENU_LOG,
     MENU_PICK,
     MENU_END,
+    MENU_TOKENS,
     MENU_PHONES,
     MENU_LINK,
     MENU_SETTINGS,
-    MENU_POWER,
     MENU_RESET,
     MENU_NEW,
+    MENU_POWER,
     MENU_ITEMS
 };
 static const char* const MENU_LABELS[MENU_ITEMS] = {
-    "BACK TO GAME", "LOG & GAMES", "PICK FIRST", "END GAME",   "PHONES",
-    "LINK BOARDS",  "SETTINGS",    "POWER OFF",  "RESET GAME", "NEW GAME"};
+    "BACK TO GAME", "LOG & GAMES", "PICK FIRST", "END GAME",   "TOKENS",   "PHONES",
+    "LINK BOARDS",  "SETTINGS",    "RESET GAME", "NEW GAME",   "POWER OFF"};
 
 Tracker::Rect Tracker::menuItem(int item) const {
-    return {10 + item % 2 * 153, 4 + item / 2 * 47, 147, 41};
+    return {10 + item % 2 * 153, 3 + item / 2 * 39, 147, 35};
 }
 
 void Tracker::tapMenu(int x, int y) {
@@ -591,6 +595,7 @@ void Tracker::tapMenu(int x, int y) {
                 submit({Command::PickFirst, 0, 0, 0, 0, 0});
                 break;
             case MENU_END: openEndGame(); break;
+            case MENU_TOKENS: openTokens(); break;
             case MENU_PHONES: _screen = Screen::Phones; break;
             case MENU_LINK: _screen = Screen::Link; break;
             case MENU_SETTINGS: _screen = Screen::Settings; break;
@@ -814,6 +819,7 @@ void Tracker::draw() {
         case Screen::Details: drawDetails(); break;
         case Screen::Menu: drawMenu(); break;
         case Screen::Phones: drawPhones(); break;
+        case Screen::Tokens: drawTokens(); break;
         case Screen::Wifi: drawWifi(); break;
         case Screen::WifiKeys: drawWifiKeys(); break;
         case Screen::Link: drawLink(); break;
@@ -899,8 +905,10 @@ void Tracker::drawSetup() {
 
     _frame.setFont(&fonts::FreeSans9pt7b);
     if (mode) {
-        const char* const labels[] = {"PHONES", "LINK", "SETTINGS"};
-        for (int i = 0; i < 3; i++) {
+        _frame.setFont(&fonts::Font2);  // four buttons: smaller text so SETTINGS fits
+        const char* const labels[] = {"TOKENS", "PHONES", "LINK", "SETTINGS"};
+        for (int i = 0; i < 4; i++) {
+            if (i == 0 && !_tokens) continue;
             button(_frame, {thirdX(i), FOOT_Y, THIRD_W, FOOT_H}, labels[i], GREY);
         }
     } else {
@@ -1165,6 +1173,7 @@ void Tracker::drawMenu() {
     for (int i = 0; i < MENU_ITEMS; i++) {
         if (i == MENU_PICK && (_game.solo() || _game.finished)) continue;
         if (i == MENU_END && _game.finished) continue;
+        if (i == MENU_TOKENS && !_tokens) continue;
         const bool confirm = _confirming == i;
         button(_frame, menuItem(i), confirm ? "CONFIRM?" : MENU_LABELS[i],
                confirm ? 0xA02020u : GREY);

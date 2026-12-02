@@ -7,6 +7,7 @@ A Magic: The Gathering life counter for ESP32-S3 touchscreen boards.
 - Turns, rounds, an audit log, finished games with winners and statistics
 - Decks pasted from Moxfield, Archidekt, Mythic Tools and others, or imported from an Archidekt link
 - A web page for phones and tablets, served by the board (its own hotspot, or your home Wi-Fi)
+- Every token, emblem and game aid (about 930) on the board, browsed by kind, then colour, then name (printing to a label printer is planned)
 - Up to 6 boards linked over Bluetooth, as one table or one player per board
 - Saves your game if the power is lost; low power mode, dimming and power off
 
@@ -52,6 +53,8 @@ pio run -t upload            # build and write to the connected board
 pio run -t upload --upload-port COM5   # when several boards are plugged in
 python tools/make_image.py   # one file to write at address 0 (what the install page uses)
 ```
+
+`python tools/make_tokens.py` rebuilds the token list (`data/tokens.tsv`) from Scryfall.
 
 `pio run -e uidebug` adds serial commands for simulated taps and screenshots, and `pio run -e gametest -t upload` runs the rule checks on a board and prints the result over serial.
 

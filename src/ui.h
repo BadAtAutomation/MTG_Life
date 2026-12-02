@@ -9,6 +9,7 @@
 #include "protocol.h"
 #include "records.h"
 #include "settings.h"
+#include "tokens.h"
 
 namespace ui {
 
@@ -97,6 +98,8 @@ public:
     int pickResult() const { return _pickStep >= _pickSteps ? _picked : -1; }
     // Wi-Fi details shown on the "connect phones" screen.
     void setNetwork(const String& ssid, const String& password, const String& url);
+    // The tokens that can be browsed and printed. Optional.
+    void setTokens(const tokens::Catalog* tokens) { _tokens = tokens; }
     // Lets the board join a home Wi-Fi network. Optional.
     void setHomeNetwork(HomeNetwork* net) { _net = net; }
     // Advances animations. Returns true if the screen needs redrawing.
@@ -106,7 +109,7 @@ public:
 private:
     enum class Screen {
         Setup, Board, Details, Menu, Picking, Phones, Link, Settings, PoweringOff,
-        EndGame, Result, Log, Games, DeckPick, Wifi, WifiKeys
+        EndGame, Result, Log, Games, DeckPick, Wifi, WifiKeys, Tokens
     };
     struct Seat {
         Rect area;
@@ -214,6 +217,14 @@ private:
     void drawMenu();
     void drawPhones();
 
+    // Tokens: kind, then colour, then a list, then one token.
+    enum class TokenStep { Kind, Hue, List, Card };
+    void openTokens();
+    void tapTokens(int x, int y);
+    void drawTokens();
+    int tokenHues(int* out) const;  // colours that have tokens of the chosen kind
+    void leaveTokens();
+
     // Home Wi-Fi setup: status, a list of networks, and a keyboard.
     struct Key {
         Rect r;
@@ -251,6 +262,14 @@ private:
     uint32_t _gameId = 1;
 
     String _ssid, _password, _url;
+
+    const tokens::Catalog* _tokens = nullptr;
+    TokenStep _tokenStep = TokenStep::Kind;
+    int _tokenKind = 0, _tokenHue = 0;
+    int _tokenTop = 0;     // list: first row shown
+    int _tokenPick = 0;    // the token being shown
+    int _tokenScroll = 0;  // its text, lines scrolled
+    const char* _tokenNote = nullptr;
 
     HomeNetwork* _net = nullptr;
     uint32_t _netSeen = 0;

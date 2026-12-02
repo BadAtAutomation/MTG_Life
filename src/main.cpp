@@ -12,6 +12,8 @@
 #include "power.h"
 #include "storage.h"
 #include <WiFi.h>
+#include "tokencard.h"
+#include "tokens.h"
 #include "ui.h"
 
 static Display lcd;
@@ -21,6 +23,14 @@ static storage::Store store;
 static lib::Library library;
 static web::Portal portal(tracker, library);
 static net::Link boardLink(tracker);
+
+// data/tokens.tsv, built into the firmware (see platformio.ini).
+extern const char TOKENS_TSV[] asm("_binary_data_tokens_tsv_start");
+extern const char TOKENS_TSV_END[] asm("_binary_data_tokens_tsv_end");
+static tokens::Catalog tokenCatalog;
+#ifdef UI_DEBUG
+static LGFX_Sprite cardPicture(&lcd);
+#endif
 
 static constexpr uint32_t NORMAL_MHZ = 240;
 static constexpr uint32_t LOW_POWER_MHZ = 80;  // the slowest that keeps the radios working
@@ -273,6 +283,25 @@ static void handleSerial() {
             show();
         }
         Serial.println(portal.stateJson());
+    } else if (line == "tokens") {
+        Serial.printf("{\"total\":%d,\"free\":%u}\n", tokenCatalog.total(),
+                      static_cast<unsigned>(ESP.getFreeHeap()));
+    } else if (sscanf(line.c_str(), "card %d", &y) == 1) {
+        // Draws token number y as it would be printed; "cardrow" then reads it back.
+        const bool ok = y >= 0 && y < tokenCatalog.total() &&
+                        tokencard::render(cardPicture, tokenCatalog.entry(y));
+        Serial.println(ok ? "OK" : "ERR");
+    } else if (sscanf(line.c_str(), "cardrow %d", &y) == 1) {
+        String hex;
+        const uint8_t* bits = static_cast<const uint8_t*>(cardPicture.getBuffer());
+        if (bits && y >= 0 && y < tokencard::HEIGHT) {
+            for (int i = 0; i < tokencard::ROW_BYTES; i++) {
+                const uint8_t b = bits[y * tokencard::ROW_BYTES + i];
+                hex += "0123456789abcdef"[b >> 4];
+                hex += "0123456789abcdef"[b & 15];
+            }
+        }
+        Serial.println(hex);
     } else if (line == "sta") {
         Serial.printf("{\"status\":%d,\"ip\":\"%s\",\"ap\":\"%s\",\"ssid\":\"%s\",\"ch\":%d}\n",
                       static_cast<int>(WiFi.status()), WiFi.localIP().toString().c_str(),
@@ -373,6 +402,10 @@ void setup() {
     }
     library.begin();
     tracker.setArchive(&library);
+    // The text ends with a zero byte that isn't part of the list.
+    if (tokenCatalog.load(TOKENS_TSV, TOKENS_TSV_END - TOKENS_TSV - 1)) {
+        tracker.setTokens(&tokenCatalog);
+    }
     tracker.setHomeNetwork(&portal);
     storage::Snapshot saved{};
     if (store.load(saved) && saved.inGame) tracker.resume(saved.game);

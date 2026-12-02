@@ -8,6 +8,8 @@
 #include "../src/protocol.h"
 #include "../src/settings.h"
 #include "../src/tapwake.h"
+#include "../src/tokens.h"
+#include "../src/tokencard.h"
 
 using namespace game;
 
@@ -604,6 +606,56 @@ static void deckChecks() {
     CHECK(decks::clean(bad.as<JsonObjectConst>(), cleaned) != nullptr);
 }
 
+// data/tokens.tsv, built into the firmware.
+extern const char TOKENS_TSV[] asm("_binary_data_tokens_tsv_start");
+extern const char TOKENS_TSV_END[] asm("_binary_data_tokens_tsv_end");
+
+static void tokenChecks() {
+    static tokens::Catalog all;
+    CHECK(all.load(TOKENS_TSV, TOKENS_TSV_END - TOKENS_TSV - 1));
+    CHECK(all.total() > 800);
+    // Every token is in exactly one kind and colour group.
+    int sum = 0;
+    for (int k = 0; k < tokens::KIND_COUNT; k++) {
+        for (int h = 0; h < tokens::HUE_COUNT; h++) sum += all.count(k, h);
+    }
+    CHECK(sum == all.total());
+    CHECK(all.countKind(tokens::Creature) > 500);
+    // Each group is alphabetical and holds only what it says.
+    bool sorted = true, grouped = true;
+    for (int k = 0; k < tokens::KIND_COUNT; k++) {
+        for (int h = 0; h < tokens::HUE_COUNT; h++) {
+            for (int i = 0; i < all.count(k, h); i++) {
+                const tokens::Entry& e = all.at(k, h, i);
+                if (tokens::Catalog::hueOf(e) != h) grouped = false;
+                if (i > 0 && strcasecmp(all.at(k, h, i - 1).name, e.name) > 0) sorted = false;
+            }
+        }
+    }
+    CHECK(sorted);
+    CHECK(grouped);
+    // A known token: Treasure is a colourless artifact that sacrifices for mana.
+    bool treasure = false;
+    for (int i = 0; i < all.count(tokens::Artifact, tokens::Colorless); i++) {
+        const tokens::Entry& e = all.at(tokens::Artifact, tokens::Colorless, i);
+        if (!strcmp(e.name, "Treasure") && strstr(e.text, "Add one mana of any color")) treasure = true;
+    }
+    CHECK(treasure);
+    // Line breaks in rules text come out as real ones, and nothing is cut off mid-name.
+    bool breaks = false, names = true;
+    for (int i = 0; i < all.total(); i++) {
+        if (strchr(all.entry(i).text, '\n')) breaks = true;
+        if (!all.entry(i).name[0]) names = false;
+    }
+    CHECK(breaks);
+    CHECK(names);
+    // The printable card is the width of the paper, and draws without running out of memory.
+    static LGFX_Sprite card;
+    CHECK(tokencard::render(card, all.at(tokens::Creature, tokens::Green, 0)));
+    CHECK(card.width() == 384 && card.height() == 536);
+    card.deleteSprite();
+}
+
 void setup() {
     Serial.begin(115200);
     commanderChecks();
@@ -617,6 +669,7 @@ void setup() {
     journalChecks();
     batteryChecks();
     deckChecks();
+    tokenChecks();
 }
 
 void loop() {
