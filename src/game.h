@@ -70,6 +70,15 @@ inline bool validSetup(int format, int seats, int opponents) {
     return seats >= MIN_PLAYERS && seats <= r.maxSeats;
 }
 
+constexpr int MAX_START_LIFE = 635;  // 127 steps of 5 fit the one-byte command
+
+// The usual starting life. For solo Commander the number counts commanders, but
+// life is 40 either way.
+inline int usualLife(int format, int seats, int opponents) {
+    const bool duel = seats == 1 ? opponents == 1 : seats == 2;
+    return duel ? rulesFor(format).duelLife : rulesFor(format).multiLife;
+}
+
 // Every field is an int, or a text block whose size is a multiple of four, so the
 // structs have no padding and can be saved and compared as raw bytes. Changing
 // the layout means bumping the save version.
@@ -114,21 +123,20 @@ struct Game {
     int turnsPassed = 0;
     int finished = 0;  // 1 once the result has been recorded
     int winner = -1;   // seat, or -1 for a draw (in solo: -1 means lost)
+    int startLife = 0;  // chosen when the game began; 0 = the usual for this format
     Player players[MAX_PLAYERS];
 
     const Rules& rules() const { return rulesFor(format); }
     bool solo() const { return count == 1; }
 
-    int startingLife() const {
-        const bool duel = solo() ? opponents == 1 : count == 2;
-        // For solo Commander the number counts commanders, but life is 40 either way.
-        return duel ? rules().duelLife : rules().multiLife;
-    }
+    int startingLife() const { return startLife > 0 ? startLife : usualLife(format, count, opponents); }
 
     // Returns false, changing nothing, if the setup isn't allowed.
-    bool start(int newFormat, int seats, int soloOpponents = 0) {
+    bool start(int newFormat, int seats, int soloOpponents = 0, int chosenLife = 0) {
         if (!validSetup(newFormat, seats, soloOpponents)) return false;
+        if (chosenLife < 0 || chosenLife > MAX_START_LIFE) return false;
         format = newFormat;
+        startLife = chosenLife;
         count = seats;
         opponents = seats == 1 && maxSoloOpponents(newFormat) ? soloOpponents : 0;
         const int life = startingLife();
@@ -147,7 +155,7 @@ struct Game {
     void reset() {
         Player old[MAX_PLAYERS];
         for (int i = 0; i < MAX_PLAYERS; i++) old[i] = players[i];
-        start(format, count, opponents);
+        start(format, count, opponents, startLife);
         for (int i = 0; i < MAX_PLAYERS; i++) {
             players[i].deckId = old[i].deckId;
             memcpy(players[i].deck, old[i].deck, DECK_LABEL_SIZE);
@@ -367,6 +375,7 @@ struct Game {
         turnsPassed = turn < 0 ? 0 : clampInt(turnsPassed, 0, 9999);
         finished = finished ? 1 : 0;
         winner = clampInt(winner, -1, count - 1);
+        startLife = clampInt(startLife, 0, MAX_START_LIFE);
     }
 
     // Picks among players still in the game. `random` is any random number.

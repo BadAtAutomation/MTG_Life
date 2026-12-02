@@ -11,6 +11,7 @@
 #include "portal.h"
 #include "power.h"
 #include "storage.h"
+#include <WiFi.h>
 #include "ui.h"
 
 static Display lcd;
@@ -272,6 +273,10 @@ static void handleSerial() {
             show();
         }
         Serial.println(portal.stateJson());
+    } else if (line == "sta") {
+        Serial.printf("{\"status\":%d,\"ip\":\"%s\",\"ap\":\"%s\",\"ssid\":\"%s\",\"ch\":%d}\n",
+                      static_cast<int>(WiFi.status()), WiFi.localIP().toString().c_str(),
+                      WiFi.softAPIP().toString().c_str(), WiFi.SSID().c_str(), WiFi.channel());
     } else if (line == "power") {
         Serial.printf("{\"brightness\":%d,\"dimmed\":%d,\"mhz\":%u,\"wifi\":%d,"
                       "\"woke\":%d,\"stubRuns\":%u,\"wakeTaps\":%d,\"wakeAccepted\":%d,\"lineFree\":%d,"
@@ -368,6 +373,7 @@ void setup() {
     }
     library.begin();
     tracker.setArchive(&library);
+    tracker.setHomeNetwork(&portal);
     storage::Snapshot saved{};
     if (store.load(saved) && saved.inGame) tracker.resume(saved.game);
     static journal::Journal savedLog;  // too big for the stack

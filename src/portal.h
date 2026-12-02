@@ -8,6 +8,7 @@
 #include <functional>
 
 #include "library.h"
+#include "homenet.h"
 #include "ui.h"
 
 namespace web {
@@ -20,7 +21,7 @@ struct Reply {
 
 using Args = std::function<String(const char*)>;
 
-class Portal {
+class Portal : public ui::HomeNetwork {
 public:
     Portal(ui::Tracker& tracker, lib::Library& library) : _tracker(tracker), _library(library) {}
 
@@ -39,6 +40,21 @@ public:
     String stateJson() const;
     bool command(const String& type, int player, int from, int slot, int value, uint32_t gameId);
 
+    // ---- joining the home Wi-Fi, so the page is also served there
+    State homeState() override;
+    String homeName() override;
+    int knownCount() override { return _library.homeCount(); }
+    String homeAddress() override { return _homeIp; }
+    String homeHost() override { return _host; }
+    void scan() override;
+    bool scanning() override { return _scanning; }
+    int found(Found* out, int most) override;
+    bool joinHome(const char* ssid, const char* password) override;
+    void forgetHome() override;
+    uint32_t revision() override { return _revision; }
+    // Joins the saved home network, or leaves it if none is saved.
+    void applyHome();
+
 private:
     bool setUp();
     Reply logReply();
@@ -53,6 +69,22 @@ private:
     bool _setUp = false;  // the hotspot has been configured once since startup
     String _ssid, _password, _address;
     bool _changed = false;
+
+    void pollHome();
+    void startMdns();
+    void startSeek();
+    void connectTo(int saved);
+    enum class Uplink { None, Connecting, Connected, Offline };
+    Uplink _uplink = Uplink::None;
+    bool _tryingNew = false;  // the user chose it; saved only once it works
+    bool _failed = false;
+    bool _scanning = false;  // the user asked for the list
+    bool _seeking = false;   // looking for a remembered network in range
+    uint32_t _nextSeekMs = 0;
+    int _rotate = 0;
+    uint32_t _tryStartMs = 0;
+    uint32_t _revision = 1;
+    String _try, _tryPassword, _homeIp, _host;
 };
 
 }  // namespace web

@@ -58,9 +58,14 @@ public:
     bool deckLabel(int id, char* out, size_t space) const;
     bool deckDetails(int id, JsonDocument& out);
 
-    // ---- home Wi-Fi, used only while importing
-    String homeNetwork();
-    void setHomeNetwork(const String& ssid, const String& password);
+    // ---- home Wi-Fi: the board joins it, and imports decks over it
+    static constexpr int MAX_HOME = 5;  // networks remembered, most recent first
+    int homeCount();
+    String homeNetwork(int i = 0);
+    String homePassword(int i = 0);  // for the board's own use; never sent to a phone
+    void rememberHome(const String& ssid, const String& password);
+    void forgetHome(const String& ssid);
+    void forgetAllHome();
 
     // ---- Archidekt import
     enum ImportState { Idle, Importing, Imported, Failed };

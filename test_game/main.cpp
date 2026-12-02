@@ -158,6 +158,19 @@ static void otherModeChecks() {
     g.changePoison(0, 10);
     CHECK(out(0) == "POISON");
 
+    // A chosen starting life replaces the usual one and survives a reset.
+    CHECK(g.start(Commander, 4, 0, 30));
+    CHECK(g.players[2].life == 30 && g.startLife == 30);
+    g.changeLife(2, -7);
+    g.reset();
+    CHECK(g.players[2].life == 30);
+    CHECK(g.start(Commander, 4));
+    CHECK(g.players[0].life == 40 && g.startLife == 0);
+    CHECK(!g.start(Commander, 4, 0, -5));
+    CHECK(!g.start(Commander, 4, 0, 700));
+    CHECK(game::usualLife(Brawl, 2, 0) == 25 && game::usualLife(Brawl, 1, 1) == 25);
+    CHECK(game::usualLife(Brawl, 1, 3) == 30);
+
     // Brawl: 25 life in a duel, 30 with more, tax but no commander damage.
     CHECK(g.start(Brawl, 2));
     CHECK(g.players[0].life == 25);

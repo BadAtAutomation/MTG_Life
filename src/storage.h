@@ -14,7 +14,7 @@ struct Snapshot {
     game::Game game;
 };
 
-constexpr uint32_t MAGIC = 0x4D544704;  // "MTG" + layout version
+constexpr uint32_t MAGIC = 0x4D544705;  // "MTG" + layout version
 constexpr uint32_t QUIET_MS = 1000;     // save once changes pause this long
 constexpr uint32_t MAX_WAIT_MS = 5000;  // ...but don't wait longer than this
 

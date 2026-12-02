@@ -5,6 +5,7 @@
 
 #include "game.h"
 #include "journal.h"
+#include "homenet.h"
 #include "protocol.h"
 #include "records.h"
 #include "settings.h"
@@ -96,6 +97,8 @@ public:
     int pickResult() const { return _pickStep >= _pickSteps ? _picked : -1; }
     // Wi-Fi details shown on the "connect phones" screen.
     void setNetwork(const String& ssid, const String& password, const String& url);
+    // Lets the board join a home Wi-Fi network. Optional.
+    void setHomeNetwork(HomeNetwork* net) { _net = net; }
     // Advances animations. Returns true if the screen needs redrawing.
     bool tick(uint32_t nowMs);
     void draw();
@@ -103,7 +106,7 @@ public:
 private:
     enum class Screen {
         Setup, Board, Details, Menu, Picking, Phones, Link, Settings, PoweringOff,
-        EndGame, Result, Log, Games, DeckPick
+        EndGame, Result, Log, Games, DeckPick, Wifi, WifiKeys
     };
     struct Seat {
         Rect area;
@@ -123,7 +126,7 @@ private:
     };
 
     // The steps for choosing a new game, and one button on those screens.
-    enum class SetupStep { Mode, Seats, SoloFormat, SoloCount };
+    enum class SetupStep { Mode, Seats, SoloFormat, SoloCount, Life };
     struct Choice {
         Rect r;
         const char* title;
@@ -136,7 +139,7 @@ private:
     void choose(int value);
     void setupBack();
     void openSetup();
-    void newGame(int format, int seats, int opponents);
+    void newGame(int format, int seats, int opponents, int life);
 
     // Every change to the game goes through submit(), which sends it to the
     // host when this board has joined one.
@@ -210,6 +213,21 @@ private:
     void drawDetails();
     void drawMenu();
     void drawPhones();
+
+    // Home Wi-Fi setup: status, a list of networks, and a keyboard.
+    struct Key {
+        Rect r;
+        char label[6];
+        int code;  // a character, or one of the KEY_ values
+    };
+    static constexpr int MAX_KEYS = 34;
+    int keyboardKeys(Key* out) const;
+    void tapWifi(int x, int y);
+    void tapWifiKeys(int x, int y);
+    void drawWifi();
+    void drawWifiKeys();
+    void openKeyboard(const String& title, bool isName);
+    void finishKeyboard();
     void button(LovyanGFX& g, const Rect& r, const char* label, uint32_t color);
 
     LGFX_Sprite& _frame;
@@ -217,6 +235,8 @@ private:
     Screen _screen = Screen::Setup;
     SetupStep _step = SetupStep::Mode;
     int _setupFormat = game::Commander;
+    int _setupSeats = 4;      // 1 = solo
+    int _setupOpponents = 0;
     bool _inGame = false;
     int _selected = 0;     // player shown on the details screen
     int _confirming = -1;  // menu button waiting for a second tap
@@ -231,6 +251,15 @@ private:
     uint32_t _gameId = 1;
 
     String _ssid, _password, _url;
+
+    HomeNetwork* _net = nullptr;
+    uint32_t _netSeen = 0;
+    bool _showList = false;       // Wi-Fi screen: list of networks, not the status
+    bool _confirmForget = false;
+    bool _typingName = false;     // keyboard: the network name, not its password
+    String _typed, _chosen, _keyTitle;       // text so far; the network being set up
+    int _keyPage = 0;             // 0 abc, 1 ABC, 2 numbers, 3 symbols
+    const char* _keyError = nullptr;
 
     LinkControls* _link = nullptr;
     settings::Settings _config;

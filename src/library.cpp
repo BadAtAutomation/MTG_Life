@@ -402,11 +402,64 @@ bool Library::deckLabel(int id, char* out, size_t space) const {
 
 // ---------------------------------------------------------------- home Wi-Fi
 
-String Library::homeNetwork() { return _prefs.getString("ssid", ""); }
+// The newest is kept under "ssid"/"pass", as before there were several.
+static String homeKey(const char* kind, int i) {
+    if (i == 0) return String(kind[0] == 's' ? "ssid" : "pass");
+    return String(kind) + String(i);
+}
 
-void Library::setHomeNetwork(const String& ssid, const String& password) {
-    _prefs.putString("ssid", ssid);
-    _prefs.putString("pass", ssid.length() ? password : String());
+String Library::homeNetwork(int i) {
+    return i >= 0 && i < MAX_HOME ? _prefs.getString(homeKey("s", i).c_str(), "") : String();
+}
+String Library::homePassword(int i) {
+    return i >= 0 && i < MAX_HOME ? _prefs.getString(homeKey("p", i).c_str(), "") : String();
+}
+int Library::homeCount() {
+    int n = 0;
+    while (n < MAX_HOME && homeNetwork(n).length()) n++;
+    return n;
+}
+
+void Library::rememberHome(const String& ssid, const String& password) {
+    if (!ssid.length()) return;
+    String names[MAX_HOME], passwords[MAX_HOME];
+    int n = 0;
+    names[n] = ssid;
+    passwords[n++] = password;
+    for (int i = 0; i < MAX_HOME && n < MAX_HOME; i++) {
+        const String name = homeNetwork(i);
+        if (!name.length()) break;
+        if (name == ssid) continue;
+        names[n] = name;
+        passwords[n++] = homePassword(i);
+    }
+    for (int i = 0; i < MAX_HOME; i++) {
+        _prefs.putString(homeKey("s", i).c_str(), i < n ? names[i] : String());
+        _prefs.putString(homeKey("p", i).c_str(), i < n ? passwords[i] : String());
+    }
+}
+
+void Library::forgetHome(const String& ssid) {
+    String names[MAX_HOME], passwords[MAX_HOME];
+    int n = 0;
+    for (int i = 0; i < MAX_HOME; i++) {
+        const String name = homeNetwork(i);
+        if (!name.length()) break;
+        if (name == ssid) continue;
+        names[n] = name;
+        passwords[n++] = homePassword(i);
+    }
+    for (int i = 0; i < MAX_HOME; i++) {
+        _prefs.putString(homeKey("s", i).c_str(), i < n ? names[i] : String());
+        _prefs.putString(homeKey("p", i).c_str(), i < n ? passwords[i] : String());
+    }
+}
+
+void Library::forgetAllHome() {
+    for (int i = 0; i < MAX_HOME; i++) {
+        _prefs.putString(homeKey("s", i).c_str(), String());
+        _prefs.putString(homeKey("p", i).c_str(), String());
+    }
 }
 
 // ---------------------------------------------------------------- import
@@ -442,11 +495,13 @@ void Library::importTask(void* self) {
     vTaskDelete(nullptr);
 }
 
-// Joins the home network just long enough to fetch one deck. The hotspot stays
-// up, though phones may drop for a moment if the radio changes channel.
+// Fetches one deck over the home network, joining it first if the board isn't
+// already on it. The board stays on it afterwards; the hotspot stays up too.
 void Library::download() {
-    WiFi.mode(WIFI_AP_STA);
-    WiFi.begin(_importSsid.c_str(), _importPassword.c_str());
+    if (WiFi.status() != WL_CONNECTED) {
+        WiFi.mode(WIFI_AP_STA);
+        WiFi.begin(_importSsid.c_str(), _importPassword.c_str());
+    }
     const uint32_t start = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - start < JOIN_TIMEOUT_MS) delay(100);
     if (WiFi.status() != WL_CONNECTED) {
@@ -487,8 +542,6 @@ void Library::download() {
             http.end();
         }
     }
-    WiFi.disconnect();
-    WiFi.mode(WIFI_AP);
 }
 
 bool Library::handle() {

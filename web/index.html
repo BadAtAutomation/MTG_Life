@@ -142,6 +142,15 @@
       <option value="2">Solo Brawl</option>
       <option value="3">Solo Oathbreaker</option>
     </select>
+    <select id="startLife" aria-label="Starting life">
+      <option value="0">Starting life: usual for the mode</option>
+      <option value="20">Starting life: 20</option>
+      <option value="25">Starting life: 25</option>
+      <option value="30">Starting life: 30</option>
+      <option value="40">Starting life: 40</option>
+      <option value="50">Starting life: 50</option>
+      <option value="60">Starting life: 60</option>
+    </select>
     <div id="countTitle"></div>
     <div class="counts" id="counts"></div>
     <div class="counts">
@@ -542,7 +551,7 @@ function buildStartButtons() {
     b.textContent = c.text;
     b.dataset.label = c.text;
     b.addEventListener('click', () => {
-      const start = () => send('new', { v: c.seats, slot: c.format, from: c.opponents });
+      const start = () => send('new', { v: c.seats, slot: c.format, from: c.opponents, p: Number($('startLife').value) / 5 });
       if (state && state.inGame) confirmTap(b, start);
       else { start(); closeMenu(); }
     });
@@ -924,10 +933,15 @@ async function showDecks(note) {
 
   add(body, 'h3', 'Import from an Archidekt link');
   add(body, 'div', data.wifi
-    ? 'The board will join "' + data.wifi + '" for a moment to fetch the deck. Your phone may briefly disconnect.'
-    : 'First give the board your home Wi-Fi below. It only joins that network while importing.', 'muted');
+    ? 'The board fetches the deck over "' + data.wifi + '".'
+    : 'First give the board your home Wi-Fi below (or set it up on the board: Phones, then Home Wi-Fi).', 'muted');
   const deckUrl = field(body, 'input', 'https://archidekt.com/decks/...', 200);
   const importNote = add(body, 'div', data.import.state === 1 ? 'Importing…' : '', 'muted');
+  deckUrl.addEventListener('input', () => {
+    if (/mythic\.tools/i.test(deckUrl.value)) {
+      importNote.textContent = 'Mythic Tools has no public feed the board can read. In Mythic Tools, export the deck as text, paste it in the form above, and put this link in "Link to the deck".';
+    } else if (importNote.textContent.startsWith('Mythic Tools')) importNote.textContent = '';
+  });
   button(body, 'Import', async () => {
     try {
       const reply = await post('/import', { url: deckUrl.value.trim() });
@@ -938,8 +952,17 @@ async function showDecks(note) {
   });
   if (data.import.state === 1) watchImport(importNote);
 
-  add(body, 'h3', 'Home Wi-Fi for imports');
-  add(body, 'div', 'Saved on this board, unencrypted. The password is never shown again. Only 2.4 GHz networks work.', 'muted');
+  add(body, 'h3', 'Home Wi-Fi');
+  const states = ['Not set up', 'Connecting…', 'Connected', 'Not connected, still trying', "Couldn't join"];
+  add(body, 'div', (states[data.wifiState] || '') + (data.wifi ? ' · ' + data.wifi : ''));
+  if (data.wifiState === 2) {
+    add(body, 'div', 'Anyone on that Wi-Fi can open this page at http://' + data.wifiAddress +
+      (data.wifiHost ? ' or http://' + data.wifiHost : '') + '.', 'muted');
+  }
+  if (data.wifiKnown && data.wifiKnown.length) {
+    add(body, 'div', 'Remembered, newest first: ' + data.wifiKnown.join(', ') + '. The board joins whichever is in range.', 'muted');
+  }
+  add(body, 'div', 'While joined, this page also works from the home network. The password is saved on this board, unencrypted, and never shown again. Only 2.4 GHz networks work. Your phone may briefly disconnect when this changes.', 'muted');
   const ssid = field(body, 'input', 'Network name', 32);
   ssid.value = data.wifi;
   const password = field(body, 'input', 'Password', 63);

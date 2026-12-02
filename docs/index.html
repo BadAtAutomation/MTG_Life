@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MTG Life Tracker: install</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  body { font: 17px/1.5 system-ui, sans-serif; max-width: 640px; margin: 2em auto; padding: 0 1em; }
+  .warn { background: #fff4d6; border: 1px solid #e0b84a; padding: .6em 1em; border-radius: 6px; }
+  ol li { margin: .4em 0; }
+</style>
+</head>
+<body>
+<h1>MTG Life Tracker</h1>
+<p>A Magic: The Gathering life counter for ESP32-S3 touchscreen boards. Install it from this page, with no software to download.</p>
+
+<ol>
+  <li>Use <b>Chrome or Edge</b> on a computer (Firefox and Safari can't do this).</li>
+  <li>Plug the board into the computer with a USB cable that carries data.</li>
+  <li>Press the button, choose the board's port, and follow the steps. It takes about a minute.</li>
+</ol>
+
+<esp-web-install-button manifest="manifest.json">
+  <button slot="activate" style="font-size:18px;padding:.6em 1.2em">Install on my board</button>
+  <span slot="unsupported">This browser can't install. Open this page in Chrome or Edge on a computer.</span>
+  <span slot="not-allowed">Open this page over https to install.</span>
+</esp-web-install-button>
+
+<p class="warn"><b>This replaces whatever is on the board</b> and erases its saved data. To be able to go back, save the board's original software first (see the project's README).</p>
+
+<p>Made for the ES3C28P board (ESP32-S3, 2.8" ILI9341 screen, FT6336 touch). Other boards need their pins changed and the project built from source.</p>
+<p><a href="https://github.com/BadAtAutomation/MTG_Life">Source, instructions and licence (MIT)</a></p>
+</body>
+</html>

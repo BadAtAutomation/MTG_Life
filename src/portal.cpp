@@ -4,6 +4,7 @@
 
 #include <ArduinoJson.h>
 #include <Preferences.h>
+#include <ESPmDNS.h>
 #include <WiFi.h>
 #include <esp_random.h>
 #include <esp_wifi.h>
@@ -46,6 +47,7 @@ bool Portal::begin() {
     _server.begin();
     _tracker.setNetwork(_ssid, _password, _address);
     _running = true;
+    applyHome();
     return true;
 }
 
@@ -71,9 +73,14 @@ bool Portal::setUp() {
             return _server.arg(name);
         });
         if (reply.status == 404) {
-            // Anything else is a phone checking for a sign-in page.
-            _server.sendHeader("Location", "http://" + _address + "/");
-            _server.send(302, "text/plain", "");
+            // On the hotspot, anything else is a phone checking for a sign-in page.
+            // From the home network it is just a missing page.
+            if (_server.client().localIP() == WiFi.softAPIP()) {
+                _server.sendHeader("Location", "http://" + _address + "/");
+                _server.send(302, "text/plain", "");
+            } else {
+                _server.send(404, "text/plain", "Not found");
+            }
             return;
         }
         _server.sendHeader("Cache-Control", "no-store");
@@ -91,8 +98,12 @@ void Portal::stop() {
     if (!_running) return;
     _server.stop();
     _dns.stop();
+    MDNS.end();
     esp_wifi_stop();
     _running = false;
+    _scanning = false;
+    _homeIp = "";
+    _revision++;
     _tracker.setNetwork("", "", "");
 }
 
@@ -101,7 +112,202 @@ bool Portal::handle() {
     _changed = false;
     _dns.processNextRequest();
     _server.handleClient();
+    pollHome();
     return _changed;
+}
+
+// ---------------------------------------------------------------- home Wi-Fi
+
+void Portal::applyHome() {
+    if (!_running) return;
+    _tryingNew = false;
+    MDNS.end();
+    _homeIp = "";
+    _seeking = false;
+    if (!_library.homeCount()) {
+        _uplink = Uplink::None;
+        WiFi.setAutoReconnect(false);
+        WiFi.disconnect();
+    } else {
+        startSeek();
+    }
+    _revision++;
+}
+
+// Looks around for any remembered network and joins the strongest one.
+void Portal::startSeek() {
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect();
+    esp_wifi_scan_stop();  // a scan still running would make the new one fail
+    WiFi.scanDelete();
+    _scanning = false;
+    _uplink = Uplink::Connecting;
+    _tryStartMs = millis();
+    _seeking = WiFi.scanNetworks(true) != WIFI_SCAN_FAILED;
+    if (!_seeking) connectTo(0);
+}
+
+void Portal::connectTo(int saved) {
+    const String ssid = _library.homeNetwork(saved);
+    const String password = _library.homePassword(saved);
+    WiFi.setAutoReconnect(true);
+    WiFi.begin(ssid.c_str(), password.length() ? password.c_str() : nullptr);
+    _uplink = Uplink::Connecting;
+    _tryStartMs = millis();
+}
+
+// Watches the connection. Runs every loop, so it stays cheap.
+void Portal::pollHome() {
+    if (_seeking) {
+        const int n = WiFi.scanComplete();
+        if (n == WIFI_SCAN_RUNNING) return;
+        _seeking = false;
+        int pick = -1, strength = -1000;
+        for (int i = 0; i < n; i++) {
+            for (int k = 0; k < _library.homeCount(); k++) {
+                if (WiFi.SSID(i) == _library.homeNetwork(k) && WiFi.RSSI(i) > strength) {
+                    pick = k;
+                    strength = WiFi.RSSI(i);
+                }
+            }
+        }
+        WiFi.scanDelete();
+        // Nothing seen (it may be hidden): try the remembered ones in turn.
+        if (pick < 0) pick = _rotate++ % _library.homeCount();
+        connectTo(pick);
+        _revision++;
+        return;
+    }
+    if (_uplink == Uplink::Offline && !_scanning && millis() >= _nextSeekMs) {
+        startSeek();
+        _revision++;
+        return;
+    }
+    if (_scanning) {
+        const int n = WiFi.scanComplete();
+        if (n != WIFI_SCAN_RUNNING) {
+            _scanning = false;
+            _revision++;
+        }
+    }
+    if (_uplink == Uplink::None) return;
+    if (_seeking) return;
+    const bool up = WiFi.status() == WL_CONNECTED;
+    if (up && _uplink != Uplink::Connected) {
+        _uplink = Uplink::Connected;
+        _homeIp = WiFi.localIP().toString();
+        if (_tryingNew) {
+            _library.rememberHome(_try, _tryPassword);
+            _tryingNew = false;
+        }
+        _try = _tryPassword = "";
+        _failed = false;
+        startMdns();
+        _revision++;
+    } else if (!up && _uplink == Uplink::Connected) {
+        _uplink = Uplink::Connecting;
+        _tryStartMs = millis();
+        _homeIp = "";
+        _revision++;
+    } else if (!up && _uplink == Uplink::Connecting && millis() - _tryStartMs > 20000) {
+        if (_tryingNew) {
+            _failed = true;  // went wrong: go back to the saved network, if any
+            applyHome();
+        } else {
+            _uplink = Uplink::Offline;
+            _nextSeekMs = millis() + 30000;  // then look for another remembered network
+            WiFi.disconnect();
+            _revision++;
+        }
+    }
+}
+
+void Portal::startMdns() {
+    char host[24];
+    snprintf(host, sizeof(host), "mtglife-%04x",
+             static_cast<unsigned>((ESP.getEfuseMac() >> 32) & 0xFFFF));
+    MDNS.end();
+    if (MDNS.begin(host)) {
+        MDNS.addService("http", "tcp", 80);
+        _host = String(host) + ".local";
+    } else {
+        _host = "";
+    }
+}
+
+ui::HomeNetwork::State Portal::homeState() {
+    if (_failed) return Failed;
+    switch (_uplink) {
+        case Uplink::Connecting: return Connecting;
+        case Uplink::Connected: return Connected;
+        case Uplink::Offline: return Offline;
+        default: return None;
+    }
+}
+
+String Portal::homeName() {
+    if (_tryingNew || _failed) return _try;
+    if (_uplink == Uplink::Connected) return WiFi.SSID();
+    return _library.homeNetwork(0);
+}
+
+void Portal::scan() {
+    if (!_running || _scanning || _seeking) return;
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.scanDelete();
+    _scanning = WiFi.scanNetworks(true) != WIFI_SCAN_FAILED;
+    _revision++;
+}
+
+int Portal::found(Found* out, int most) {
+    const int n = WiFi.scanComplete();
+    int count = 0;
+    bool used[40] = {};
+    for (int round = 0; round < most && n > 0; round++) {
+        int best = -1;
+        for (int i = 0; i < n && i < 40; i++) {
+            if (used[i] || !WiFi.SSID(i).length()) continue;
+            if (best < 0 || WiFi.RSSI(i) > WiFi.RSSI(best)) best = i;
+        }
+        if (best < 0) break;
+        // Mark every copy of this name (one per access point) as taken.
+        const String name = WiFi.SSID(best);
+        for (int i = 0; i < n && i < 40; i++) {
+            if (WiFi.SSID(i) == name) used[i] = true;
+        }
+        snprintf(out[count].ssid, sizeof(out[count].ssid), "%s", name.c_str());
+        out[count].rssi = WiFi.RSSI(best);
+        out[count].secure = WiFi.encryptionType(best) != WIFI_AUTH_OPEN;
+        count++;
+    }
+    return count;
+}
+
+bool Portal::joinHome(const char* ssid, const char* password) {
+    if (!_running || _library.importing() || !ssid || !*ssid) return false;
+    _try = ssid;
+    _tryPassword = password ? password : "";
+    _tryingNew = true;
+    _failed = false;
+    MDNS.end();
+    _homeIp = "";
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.setAutoReconnect(true);
+    WiFi.disconnect();
+    WiFi.begin(ssid, _tryPassword.length() ? _tryPassword.c_str() : nullptr);
+    _uplink = Uplink::Connecting;
+    _tryStartMs = millis();
+    _revision++;
+    return true;
+}
+
+void Portal::forgetHome() {
+    // Forgets the network shown; another remembered one may be joined instead.
+    _library.forgetHome(_uplink == Uplink::Connected ? WiFi.SSID() : homeName());
+    _failed = false;
+    _try = _tryPassword = "";
+    applyHome();
 }
 
 Reply Portal::outcome(bool ok, const char* error, int id) {
@@ -154,6 +360,10 @@ Reply Portal::decksReply() {
     }
     // The Wi-Fi password is never sent back.
     doc["wifi"] = _library.homeNetwork();
+    for (int i = 0; i < _library.homeCount(); i++) doc["wifiKnown"].add(_library.homeNetwork(i));
+    doc["wifiState"] = static_cast<int>(homeState());
+    doc["wifiAddress"] = _homeIp;
+    doc["wifiHost"] = _host;
     doc["import"]["state"] = static_cast<int>(_library.importState());
     doc["import"]["message"] = _library.importMessage();
     doc["import"]["deck"] = _library.importedDeck();
@@ -249,7 +459,10 @@ Reply Portal::request(bool post, const String& path, const Args& arg) {
             return outcome(false, "Wi-Fi passwords have at least 8 characters");
         }
         if (_library.importing()) return outcome(false, "Wait for the import to finish");
-        _library.setHomeNetwork(ssid, password);
+        if (ssid.length()) _library.rememberHome(ssid, password);
+        else _library.forgetAllHome();
+        _failed = false;
+        applyHome();  // join it now, or leave it if the name is empty
         return outcome(true);
     }
     if (path == "/import") {

@@ -17,6 +17,7 @@ constexpr int HEADER_H = 42;
 const Tracker::Rect TURN_BUTTON{126, 4, 58, 31};
 const Tracker::Rect DECK_BUTTON{187, 4, 58, 31};
 const Tracker::Rect DONE_BUTTON{248, 4, 69, 31};
+const Tracker::Rect WIFI_BUTTON{176, 188, 138, 36};  // on the phones screen
 
 // Screen <-> player coordinates for something rotated to face the top edge.
 void flipPoint(int w, int h, int& x, int& y) {
@@ -80,7 +81,18 @@ void Tracker::tap(int x, int y) {
         case Screen::Board: tapBoard(x, y); break;
         case Screen::Details: tapDetails(x, y); break;
         case Screen::Menu: tapMenu(x, y); break;
-        case Screen::Phones: leaveSideScreen(); break;
+        case Screen::Phones:
+            if (_net && !_config.lowPower() && WIFI_BUTTON.contains(x, y)) {
+                _showList = false;
+                _confirmForget = false;
+                _netSeen = _net->revision();
+                _screen = Screen::Wifi;
+            } else {
+                leaveSideScreen();
+            }
+            break;
+        case Screen::Wifi: tapWifi(x, y); break;
+        case Screen::WifiKeys: tapWifiKeys(x, y); break;
         case Screen::Link: tapLink(x, y); break;
         case Screen::Settings: tapSettings(x, y); break;
         case Screen::PoweringOff: break;
@@ -133,8 +145,8 @@ void Tracker::setNetwork(const String& ssid, const String& password, const Strin
     _url = url;
 }
 
-void Tracker::newGame(int format, int seats, int opponents) {
-    if (!_game.start(format, seats, opponents)) return;
+void Tracker::newGame(int format, int seats, int opponents, int life) {
+    if (!_game.start(format, seats, opponents, life)) return;
     _inGame = true;
     _gameId = esp_random();
     _picked = -1;
@@ -156,8 +168,10 @@ bool Tracker::submit(Command c) {
 // Makes a change and writes down what it did.
 bool Tracker::execute(const Command& c, uint16_t source) {
     if (c.type == Command::NewGame) {
-        if (!game::validSetup(c.slot, c.value, c.from)) return false;
-        newGame(c.slot, c.value, c.from);
+        if (!game::validSetup(c.slot, c.value, c.from) || c.player < 0) return false;
+        // The starting life travels in steps of 5; 0 means the usual.
+        if (c.player * 5 > game::MAX_START_LIFE) return false;
+        newGame(c.slot, c.value, c.from, c.player * 5);
         // Leave the join screens up while other people are still connecting.
         if (_screen != Screen::Phones && _screen != Screen::Link) _screen = Screen::Board;
         return true;
@@ -280,6 +294,10 @@ bool Tracker::adopt(const Shared& s) {
 }
 
 bool Tracker::tick(uint32_t nowMs) {
+    if (_net && _screen == Screen::Wifi && _net->revision() != _netSeen) {
+        _netSeen = _net->revision();
+        return true;
+    }
     if (_screen != Screen::Picking || _pickStep >= _pickSteps) return false;
     if (static_cast<int32_t>(nowMs - _nextStepMs) < 0) return false;
     _pickStep++;
@@ -342,6 +360,17 @@ int Tracker::setupChoices(Choice* out) const {
         case SetupStep::SoloCount:
             numbers(1, game::maxSoloOpponents(_setupFormat));
             break;
+        case SetupStep::Life: {
+            static const int LIVES[] = {20, 25, 30, 40, 50, 60};
+            static const char* const TEXT[] = {"20", "25", "30", "40", "50", "60"};
+            const int usual = game::usualLife(_setupFormat, _setupSeats, _setupOpponents);
+            for (int i = 0; i < 6; i++) {
+                out[n] = {{6 + i % 3 * 104, 70 + i / 3 * 66, 96, 58}, TEXT[i],
+                          LIVES[i] == usual ? "usual" : nullptr, LIVES[i], PLAYER_COLORS[i]};
+                n++;
+            }
+            break;
+        }
     }
     return n;
 }
@@ -364,23 +393,43 @@ void Tracker::choose(int value) {
                 _step = SetupStep::Seats;
             }
             return;
-        case SetupStep::Seats: seats = value; break;
+        case SetupStep::Seats:
+            _setupSeats = value;
+            _setupOpponents = 0;
+            _step = SetupStep::Life;
+            return;
         case SetupStep::SoloFormat:
-            _setupFormat = format = value;
-            if (game::maxSoloOpponents(value)) {
-                _step = SetupStep::SoloCount;
-                return;
-            }
+            _setupFormat = value;
+            _setupSeats = 1;
+            _setupOpponents = 0;
+            _step = game::maxSoloOpponents(value) ? SetupStep::SoloCount : SetupStep::Life;
+            return;
+        case SetupStep::SoloCount:
+            _setupOpponents = value;
+            _step = SetupStep::Life;
+            return;
+        case SetupStep::Life:
+            format = _setupFormat;
+            seats = _setupSeats;
+            opponents = _setupOpponents;
+            // Choosing the usual number keeps the format's own rule (25 or 30 in Brawl).
+            if (value == game::usualLife(format, seats, opponents)) value = 0;
             break;
-        case SetupStep::SoloCount: opponents = value; break;
     }
-    submit({Command::NewGame, 0, opponents, format, seats, 0});
+    submit({Command::NewGame, value / 5, opponents, format, seats, 0});
     _step = SetupStep::Mode;
     if (_inGame) _screen = Screen::Board;
 }
 
 void Tracker::setupBack() {
-    _step = _step == SetupStep::SoloCount ? SetupStep::SoloFormat : SetupStep::Mode;
+    switch (_step) {
+        case SetupStep::Life:
+            if (_setupSeats > 1) _step = SetupStep::Seats;
+            else _step = game::maxSoloOpponents(_setupFormat) ? SetupStep::SoloCount : SetupStep::SoloFormat;
+            break;
+        case SetupStep::SoloCount: _step = SetupStep::SoloFormat; break;
+        default: _step = SetupStep::Mode; break;
+    }
 }
 
 void Tracker::tapSetup(int x, int y) {
@@ -765,6 +814,8 @@ void Tracker::draw() {
         case Screen::Details: drawDetails(); break;
         case Screen::Menu: drawMenu(); break;
         case Screen::Phones: drawPhones(); break;
+        case Screen::Wifi: drawWifi(); break;
+        case Screen::WifiKeys: drawWifiKeys(); break;
         case Screen::Link: drawLink(); break;
         case Screen::Settings: drawSettings(); break;
         case Screen::EndGame: drawEndGame(); break;
@@ -797,7 +848,7 @@ void Tracker::drawSetup() {
     _frame.setFont(&fonts::FreeSansBold12pt7b);
     const char* heading = "CHOOSE A MODE";
     if (_step == SetupStep::SoloFormat) heading = "SOLO TRACKER";
-    if (_step == SetupStep::Seats || _step == SetupStep::SoloCount) {
+    if (_step == SetupStep::Seats || _step == SetupStep::SoloCount || _step == SetupStep::Life) {
         heading = game::rulesFor(_setupFormat).name;
     }
     _frame.drawString(heading, SCREEN_W / 2, 18);
@@ -805,7 +856,9 @@ void Tracker::drawSetup() {
     if (_step != SetupStep::Mode) {
         const char* question = "Which format?";
         const char* note = nullptr;
-        if (_step == SetupStep::Seats) {
+        if (_step == SetupStep::Life) {
+            question = "Starting life?";
+        } else if (_step == SetupStep::Seats) {
             const bool teams = game::rulesFor(_setupFormat).teams;
             question = teams ? "How many teams?" : "How many players?";
         } else if (_step == SetupStep::SoloCount) {
@@ -814,7 +867,7 @@ void Tracker::drawSetup() {
             note = commander ? "A partner pair counts as 2" : "1 opponent: 25 life, more: 30";
         }
         _frame.setFont(&fonts::FreeSans9pt7b);
-        _frame.drawString(question, SCREEN_W / 2, note ? 56 : (_step == SetupStep::Seats ? 66 : 42));
+        _frame.drawString(question, SCREEN_W / 2, note ? 56 : (_step == SetupStep::Seats ? 66 : (_step == SetupStep::Life ? 48 : 42)));
         if (note) {
             _frame.setFont(&fonts::Font2);
             _frame.setTextColor(0xA0A0A0u);
@@ -1164,7 +1217,13 @@ void Tracker::drawPhones() {
     line(_password, 117, &fonts::FreeSansBold12pt7b, WHITE);
     line("2. Open in browser", 152, &fonts::Font2, YELLOW);
     line(_url, 174, &fonts::FreeSansBold9pt7b, WHITE);
-    line("Tap screen to go back", 222, &fonts::Font2, 0xA0A0A0u);
+    if (_net) {
+        _frame.setFont(&fonts::FreeSansBold9pt7b);
+        button(_frame, WIFI_BUTTON, "HOME WI-FI", 0x1F4E8Cu);
+    }
+    _frame.setFont(&fonts::Font2);
+    _frame.setTextColor(0xA0A0A0u);
+    _frame.drawString("Tap here to go back", 88, 218);
 }
 
 }  // namespace ui
