@@ -115,6 +115,14 @@ public:
     const Entry& at(int kind, int hue, int i) const {
         return _entries[_order[_start[kind * HUE_COUNT + hue] + i]];
     }
+    // Where that token sits in the whole list.
+    int indexAt(int kind, int hue, int i) const { return _order[_start[kind * HUE_COUNT + hue] + i]; }
+    // Entries are in the list sorted by kind, then name, so each kind is one run.
+    int kindFirst(int kind) const {
+        int i = 0;
+        while (i < _total && _kinds[i] < kind) i++;
+        return i;
+    }
     // Any entry by its position in the whole list (for tests and tools).
     const Entry& entry(int i) const { return _entries[i]; }
     int kindOf(int i) const { return _kinds[i]; }

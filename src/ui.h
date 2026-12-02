@@ -218,11 +218,19 @@ private:
     void drawPhones();
 
     // Tokens: kind, then colour, then a list, then one token.
-    enum class TokenStep { Kind, Hue, List, Card };
+    enum class TokenStep { Kind, Hue, List, Card, Creature };
     void openTokens();
     void tapTokens(int x, int y);
     void drawTokens();
     int tokenHues(int* out) const;  // colours that have tokens of the chosen kind
+    enum class CreatureStep { Letter, Name, Pt, Color, Variants, Card };
+    CreatureStep creatureStep(int* cand, int* count) const;
+    int creatureCandidates(int* out, int most) const;
+    int creatureNames(int letter, int* firsts, int most) const;
+    void tapCreature(int x, int y);
+    void drawCreature();
+    void drawTokenCard(int index);
+    bool backCreature();
     void leaveTokens();
 
     // Home Wi-Fi setup: status, a list of networks, and a keyboard.
@@ -267,8 +275,12 @@ private:
     TokenStep _tokenStep = TokenStep::Kind;
     int _tokenKind = 0, _tokenHue = 0;
     int _tokenTop = 0;     // list: first row shown
-    int _tokenPick = 0;    // the token being shown
+    int _tokenCard = -1;   // the token being shown, by its place in the whole list
     int _tokenScroll = 0;  // its text, lines scrolled
+    // Creatures are found by first letter, name, power/toughness, then colour. Each
+    // choice is kept, and a step with only one possible answer is skipped.
+    int _cLetter = -1, _cName = -1, _cHue = -1;
+    char _cPt[10] = "";
     const char* _tokenNote = nullptr;
 
     HomeNetwork* _net = nullptr;

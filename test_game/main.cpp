@@ -634,6 +634,22 @@ static void tokenChecks() {
     }
     CHECK(sorted);
     CHECK(grouped);
+    // Creatures are one run of the list, and a name's variants sit together.
+    const int first = all.kindFirst(tokens::Creature);
+    const int last = first + all.countKind(tokens::Creature);
+    bool run = first == 0 && last <= all.total();
+    for (int i = first; i < last; i++) run = run && all.kindOf(i) == tokens::Creature;
+    CHECK(run);
+    bool together = true;
+    for (int i = first; i < last; i++) {
+        for (int k = i + 2; k < last && k < i + 40; k++) {
+            if (!strcmp(all.entry(i).name, all.entry(k).name) &&
+                strcmp(all.entry(i).name, all.entry(i + 1).name) != 0) {
+                together = false;
+            }
+        }
+    }
+    CHECK(together);
     // A known token: Treasure is a colourless artifact that sacrifices for mana.
     bool treasure = false;
     for (int i = 0; i < all.count(tokens::Artifact, tokens::Colorless); i++) {
