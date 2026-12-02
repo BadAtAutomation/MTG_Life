@@ -314,7 +314,7 @@ bool Tracker::tick(uint32_t nowMs) {
 // The button along the bottom of the setup screens: join info or back.
 static constexpr int FOOT_X = 70, FOOT_W = 180;
 // On the mode screen: phones, linked boards and settings.
-static constexpr int THIRD_W = 74;
+static constexpr int THIRD_W = 100;
 static constexpr int thirdX(int i) { return 6 + i * (THIRD_W + 4); }
 
 static const char* const NUMBERS[] = {"0", "1", "2", "3", "4", "5", "6"};
@@ -435,8 +435,8 @@ void Tracker::setupBack() {
 
 void Tracker::tapSetup(int x, int y) {
     if (_step == SetupStep::Mode) {
-        const Screen targets[] = {Screen::Tokens, Screen::Phones, Screen::Link, Screen::Settings};
-        for (int i = 0; i < 4; i++) {
+        const Screen targets[] = {Screen::Tokens, Screen::Link, Screen::Settings};
+        for (int i = 0; i < 3; i++) {
             if (i == 0 && !_tokens) continue;
             if (Rect{thirdX(i), FOOT_Y, THIRD_W, FOOT_H}.contains(x, y)) {
                 _confirming = -1;
@@ -557,20 +557,19 @@ enum MenuItem {
     MENU_PICK,
     MENU_END,
     MENU_TOKENS,
-    MENU_PHONES,
     MENU_LINK,
     MENU_SETTINGS,
+    MENU_POWER,
     MENU_RESET,
     MENU_NEW,
-    MENU_POWER,
     MENU_ITEMS
 };
 static const char* const MENU_LABELS[MENU_ITEMS] = {
-    "BACK TO GAME", "LOG & GAMES", "PICK FIRST", "END GAME",   "TOKENS",   "PHONES",
-    "LINK BOARDS",  "SETTINGS",    "RESET GAME", "NEW GAME",   "POWER OFF"};
+    "BACK TO GAME", "LOG & GAMES", "PICK FIRST", "END GAME",   "TOKENS",
+    "LINK BOARDS",  "SETTINGS",    "POWER OFF",  "RESET GAME", "NEW GAME"};
 
 Tracker::Rect Tracker::menuItem(int item) const {
-    return {10 + item % 2 * 153, 3 + item / 2 * 39, 147, 35};
+    return {10 + item % 2 * 153, 4 + item / 2 * 47, 147, 41};
 }
 
 void Tracker::tapMenu(int x, int y) {
@@ -596,7 +595,6 @@ void Tracker::tapMenu(int x, int y) {
                 break;
             case MENU_END: openEndGame(); break;
             case MENU_TOKENS: openTokens(); break;
-            case MENU_PHONES: _screen = Screen::Phones; break;
             case MENU_LINK: _screen = Screen::Link; break;
             case MENU_SETTINGS: _screen = Screen::Settings; break;
             case MENU_POWER: requestPowerOff(); break;
@@ -672,7 +670,8 @@ void Tracker::leaveSideScreen() { _screen = _inGame ? Screen::Board : Screen::Se
 
 // ---------------------------------------------------------------- link screen
 
-enum LinkAction { HOST_TABLE = 1, FIND_TABLE, CHANGE_VIEW, STOP_LINK, LINK_BACK, JOIN_FIRST = 10 };
+enum LinkAction { HOST_TABLE = 1, FIND_TABLE, CHANGE_VIEW, STOP_LINK, LINK_BACK, LINK_PHONES,
+                  JOIN_FIRST = 10 };
 
 int Tracker::linkButtons(LinkButton* out) const {
     int n = 0;
@@ -683,8 +682,11 @@ int Tracker::linkButtons(LinkButton* out) const {
         out[n].color = color;
         n++;
     };
-    const Rect back{FOOT_X, FOOT_Y, FOOT_W, FOOT_H};
+    // Phones sit beside BACK, since they join this board by Wi-Fi rather than by Bluetooth.
+    const Rect back{164, FOOT_Y, 150, FOOT_H};
+    const Rect phones{6, FOOT_Y, 150, FOOT_H};
     const LinkStatus* s = _link ? &_link->status() : nullptr;
+    add(phones, "PHONES", LINK_PHONES, 0x1F4E8Cu);
     if (!s || !s->available) {
         add(back, "BACK", LINK_BACK, GREY);
         return n;
@@ -727,6 +729,8 @@ void Tracker::tapLink(int x, int y) {
         const int action = buttons[i].action;
         if (action == LINK_BACK) {
             leaveSideScreen();
+        } else if (action == LINK_PHONES) {
+            _screen = Screen::Phones;
         } else if (action == HOST_TABLE) {
             _link->host();
         } else if (action == FIND_TABLE) {
@@ -905,9 +909,8 @@ void Tracker::drawSetup() {
 
     _frame.setFont(&fonts::FreeSans9pt7b);
     if (mode) {
-        _frame.setFont(&fonts::Font2);  // four buttons: smaller text so SETTINGS fits
-        const char* const labels[] = {"TOKENS", "PHONES", "LINK", "SETTINGS"};
-        for (int i = 0; i < 4; i++) {
+        const char* const labels[] = {"TOKENS", "LINK", "SETTINGS"};
+        for (int i = 0; i < 3; i++) {
             if (i == 0 && !_tokens) continue;
             button(_frame, {thirdX(i), FOOT_Y, THIRD_W, FOOT_H}, labels[i], GREY);
         }

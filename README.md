@@ -39,7 +39,7 @@ Tested on the ES3C28P board (ESP32-S3, 16 MB flash, 8 MB PSRAM, 2.8" ILI9341 320
 - Tap the left or right half of a player's area to change life by 1; hold to change faster.
 - Swipe up from a player's black bar for poison, commander damage, tax, partner, turn and deck.
 - The round button in the middle opens the menu. Power off from there, and turn the board back on with three quick taps.
-- On the Phones screen, scan the QR code to join the board's Wi-Fi, then open `192.168.4.1`. **Home Wi-Fi** there lets the board join your network too; it remembers up to 5.
+- Open **LINK**, then **PHONES** (from the menu, or the start screen). Scan the QR code to join the board's Wi-Fi, then open `192.168.4.1`. **Home Wi-Fi** there lets the board join your network too; it remembers up to 5.
 
 Anyone on a Wi-Fi network the board has joined can open its page and change the game, so use it on networks you trust. The board's hotspot password is made up per board.
 

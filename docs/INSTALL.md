@@ -23,7 +23,7 @@ This puts the tracker software ("firmware") on your board. You don't need to ins
 ## First start
 
 1. Choose a mode (Commander, Standard, and so on), the number of players and the starting life. The usual life for the mode is marked.
-2. To use a phone or tablet, tap **PHONES**. Scan the QR code to join the board's Wi-Fi, then open the address shown (`192.168.4.1`). Each board makes its own Wi-Fi password.
+2. To use a phone or tablet, tap **LINK**, then **PHONES**. Scan the QR code to join the board's Wi-Fi, then open the address shown (`192.168.4.1`). Each board makes its own Wi-Fi password.
 3. To use your home Wi-Fi as well, tap **HOME WI-FI** on that screen, choose your network and type the password. The board remembers up to 5 networks and shows the address to open from a phone on that Wi-Fi.
 4. Turn the board off from the menu (the round button in the middle, then **POWER OFF**). Turn it back on with **three quick taps** on the screen.
 
