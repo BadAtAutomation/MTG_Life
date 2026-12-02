@@ -18,6 +18,8 @@ Open the install page in **Chrome or Edge** on a computer, plug the board in wit
 
 This replaces the board's software and erases its saved data.
 
+Step-by-step instructions and fixes for common problems: [docs/INSTALL.md](docs/INSTALL.md).
+
 ### Keep the original software first (optional)
 
 ```
