@@ -136,12 +136,17 @@ bool Service::checkOnce() {
     asset["name"] = true;
     asset["browser_download_url"] = true;
     asset["size"] = true;
+    // Read the whole answer first: parsing straight from a slow secure stream can stall.
+    const String body = http.getString();
+    http.end();
     JsonDocument doc;
     const DeserializationError error =
-        deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter));
-    http.end();
+        deserializeJson(doc, body, DeserializationOption::Filter(filter));
     if (error) {
-        note("Could not read the answer");
+        char text[48];
+        snprintf(text, sizeof(text), "Bad answer: %s (%u bytes)", error.c_str(),
+                 static_cast<unsigned>(body.length()));
+        note(text);
         return false;
     }
     const char* tag = doc["tag_name"] | "";
