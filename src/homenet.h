@@ -27,7 +27,7 @@ public:
     virtual String homeName() = 0;
     virtual int knownCount() = 0;      // networks remembered
     virtual String homeAddress() = 0;  // e.g. 192.168.1.23, while connected
-    virtual String homeHost() = 0;     // e.g. mtglife-3438.local
+    virtual String homeHost() = 0;     // e.g. mtglife-xxxx.local
     virtual void scan() = 0;
     virtual bool scanning() = 0;
     // Strongest first, each name once. Returns how many were written.

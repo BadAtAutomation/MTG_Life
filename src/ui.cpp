@@ -10,6 +10,7 @@ namespace {
 
 constexpr int STRIP_H = 34;  // black bar along each player's near edge
 constexpr int SWIPE_PX = 28;  // upward travel that opens player details
+constexpr int BAR_H = 26;   // the menu along the top of some screens
 constexpr int MENU_R = 19;   // menu button in the middle of the board
 constexpr int HOLD_STEP = 10;
 
@@ -76,6 +77,7 @@ bool Tracker::adjustLife(int x, int y, int amount) {
 }
 
 void Tracker::tap(int x, int y) {
+    if (hasTopBar() && y < BAR_H && tapTopBar(x, y)) return;
     switch (_screen) {
         case Screen::Setup: tapSetup(x, y); break;
         case Screen::Board: tapBoard(x, y); break;
@@ -92,6 +94,7 @@ void Tracker::tap(int x, int y) {
             }
             break;
         case Screen::Tokens: tapTokens(x, y); break;
+        case Screen::Update: tapUpdate(x, y); break;
         case Screen::Wifi: tapWifi(x, y); break;
         case Screen::WifiKeys: tapWifiKeys(x, y); break;
         case Screen::Link: tapLink(x, y); break;
@@ -299,6 +302,10 @@ bool Tracker::tick(uint32_t nowMs) {
         _netSeen = _net->revision();
         return true;
     }
+    if (_upd && _screen == Screen::Update && _upd->revision() != _updSeen) {
+        _updSeen = _upd->revision();
+        return true;
+    }
     if (_screen != Screen::Picking || _pickStep >= _pickSteps) return false;
     if (static_cast<int32_t>(nowMs - _nextStepMs) < 0) return false;
     _pickStep++;
@@ -434,18 +441,7 @@ void Tracker::setupBack() {
 }
 
 void Tracker::tapSetup(int x, int y) {
-    if (_step == SetupStep::Mode) {
-        const Screen targets[] = {Screen::Tokens, Screen::Link, Screen::Settings};
-        for (int i = 0; i < 3; i++) {
-            if (i == 0 && !_tokens) continue;
-            if (Rect{thirdX(i), FOOT_Y, THIRD_W, FOOT_H}.contains(x, y)) {
-                _confirming = -1;
-                if (i == 0) openTokens();
-                else _screen = targets[i];
-                return;
-            }
-        }
-    } else if (Rect{FOOT_X, FOOT_Y, FOOT_W, FOOT_H}.contains(x, y)) {
+    if (_step != SetupStep::Mode && Rect{FOOT_X, FOOT_Y, FOOT_W, FOOT_H}.contains(x, y)) {
         setupBack();
         return;
     }
@@ -460,6 +456,10 @@ void Tracker::tapSetup(int x, int y) {
 }
 
 void Tracker::tapBoard(int x, int y) {
+    if (pickVisible() && pickButton().contains(x, y)) {
+        submit({Command::PickFirst, 0, 0, 0, 0, 0});
+        return;
+    }
     if (onMenuButton(x, y)) {
         _confirming = -1;
         if (awaitingResult()) openEndGame();
@@ -553,8 +553,6 @@ void Tracker::tapDetails(int x, int y) {
 
 enum MenuItem {
     MENU_BACK,
-    MENU_LOG,
-    MENU_PICK,
     MENU_END,
     MENU_TOKENS,
     MENU_LINK,
@@ -565,8 +563,8 @@ enum MenuItem {
     MENU_ITEMS
 };
 static const char* const MENU_LABELS[MENU_ITEMS] = {
-    "BACK TO GAME", "LOG & GAMES", "PICK FIRST", "END GAME",   "TOKENS",
-    "LINK BOARDS",  "SETTINGS",    "POWER OFF",  "RESET GAME", "NEW GAME"};
+    "BACK TO GAME", "END GAME",  "TOKENS",    "LINK BOARDS",
+    "SETTINGS",     "POWER OFF", "RESET GAME", "NEW GAME"};
 
 Tracker::Rect Tracker::menuItem(int item) const {
     return {10 + item % 2 * 153, 4 + item / 2 * 47, 147, 41};
@@ -584,15 +582,6 @@ void Tracker::tapMenu(int x, int y) {
         _confirming = -1;
         switch (i) {
             case MENU_BACK: _screen = Screen::Board; break;
-            case MENU_LOG:
-                _page = 0;
-                _screen = Screen::Log;
-                break;
-            case MENU_PICK:
-                if (_game.solo() || _game.finished) break;
-                _screen = Screen::Board;
-                submit({Command::PickFirst, 0, 0, 0, 0, 0});
-                break;
             case MENU_END: openEndGame(); break;
             case MENU_TOKENS: openTokens(); break;
             case MENU_LINK: _screen = Screen::Link; break;
@@ -614,7 +603,7 @@ static constexpr int SETTINGS_POWER = settings::ITEM_COUNT;  // confirm id
 
 Tracker::Rect Tracker::settingRow(int item) const { return {10, 30 + item * 34, 300, 31}; }
 
-static constexpr int POWER_X = 6, SETTINGS_BACK_X = 164, SETTINGS_FOOT_W = 150;
+static constexpr int POWER_X = 6, UPDATE_X = 110, SETTINGS_BACK_X = 214, SETTINGS_FOOT_W = 100;
 
 void Tracker::tapSettings(int x, int y) {
     for (int i = 0; i < settings::ITEM_COUNT; i++) {
@@ -627,6 +616,11 @@ void Tracker::tapSettings(int x, int y) {
     if (Rect{POWER_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}.contains(x, y)) {
         if (_confirming == SETTINGS_POWER) requestPowerOff();
         else _confirming = SETTINGS_POWER;
+        return;
+    }
+    if (Rect{UPDATE_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}.contains(x, y)) {
+        _confirming = -1;
+        openUpdate();
         return;
     }
     if (Rect{SETTINGS_BACK_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}.contains(x, y)) {
@@ -658,11 +652,11 @@ void Tracker::drawSettings() {
         _frame.drawString(_config.name(i), r.x + r.w - 10, r.y + r.h / 2);
         _frame.setTextDatum(lgfx::middle_center);
     }
-    if (!_config.lowPower()) drawBattery(_frame, 262, 5);
     const bool confirm = _confirming == SETTINGS_POWER;
     _frame.setFont(&fonts::FreeSansBold9pt7b);
-    button(_frame, {POWER_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}, confirm ? "CONFIRM OFF" : "POWER OFF",
+    button(_frame, {POWER_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}, confirm ? "CONFIRM" : "POWER",
            confirm ? 0xA02020u : GREY);
+    button(_frame, {UPDATE_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}, "UPDATE", GREY);
     button(_frame, {SETTINGS_BACK_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}, "BACK", GREY);
 }
 
@@ -761,12 +755,27 @@ void Tracker::drawLink() {
     };
     const LinkStatus* s = _link ? &_link->status() : nullptr;
     char text[48];
+    // Which gateway and Wi-Fi this board is on.
+    const auto gatewayLine = [&](int y) {
+        if (!s) return;
+        char info[64];
+        if (s->gateway[0]) {
+            snprintf(info, sizeof(info), "Gateway: %s", s->gateway);
+            line(info, y, 0x50D060u);
+        } else if (s->wifi) {
+            snprintf(info, sizeof(info), "Wi-Fi: %s (no gateway)", s->wifiName);
+            line(info, y, 0xA0A0A0u);
+        } else {
+            line("No Wi-Fi: tables link by Bluetooth", y, 0xA0A0A0u);
+        }
+    };
     if (!s || !s->available) {
         line("Bluetooth could not start", 100, RED, true);
     } else if (s->role == LinkStatus::Off) {
         snprintf(text, sizeof(text), "This board is %04X", s->myId);
         line(text, 46, 0xA0A0A0u);
         line(s->notice, 64, RED);
+        gatewayLine(184);
     } else if (s->role == LinkStatus::Searching) {
         line(s->foundCount ? "Tap the table to join" : "Looking for tables...", 42, YELLOW, true);
         line("The host must have this screen open", 56, 0xA0A0A0u);
@@ -774,13 +783,20 @@ void Tracker::drawLink() {
         snprintf(text, sizeof(text), "Hosting TABLE %04X", s->myId);
         line(text, 46, YELLOW, true);
         snprintf(text, sizeof(text), "Boards joined: %d of %d", s->boards, MAX_LINKED);
+        if (s->wifiBoards) {
+            snprintf(text, sizeof(text), "Boards joined: %d of %d (%d Wi-Fi)", s->boards,
+                     MAX_LINKED, s->wifiBoards);
+        }
         line(text, 70, WHITE, true);
-        line("New boards can join while this is open", 96, 0xA0A0A0u);
+        line("New boards can join while this is open", 90, 0xA0A0A0u);
+        gatewayLine(106);
     } else {
         snprintf(text, sizeof(text), "Joined TABLE %04X", s->hostId);
         line(text, 46, YELLOW, true);
-        line(s->connected ? "Connected" : "Connecting...", 70, s->connected ? WHITE : RED, true);
-        line("This board shows the host's game", 96, 0xA0A0A0u);
+        snprintf(text, sizeof(text), s->viaWifi ? "Connected by Wi-Fi" : "Connected by Bluetooth");
+        line(s->connected ? text : "Connecting...", 70, s->connected ? WHITE : RED, true);
+        line("This board shows the host's game", 90, 0xA0A0A0u);
+        gatewayLine(106);
     }
 
     LinkButton buttons[MAX_LINK_BUTTONS];
@@ -824,6 +840,7 @@ void Tracker::draw() {
         case Screen::Menu: drawMenu(); break;
         case Screen::Phones: drawPhones(); break;
         case Screen::Tokens: drawTokens(); break;
+        case Screen::Update: drawUpdate(); break;
         case Screen::Wifi: drawWifi(); break;
         case Screen::WifiKeys: drawWifiKeys(); break;
         case Screen::Link: drawLink(); break;
@@ -842,14 +859,98 @@ void Tracker::draw() {
             _frame.drawString("Triple-tap the screen to turn it on.", SCREEN_W / 2, 158);
             break;
     }
+    if (hasTopBar()) drawTopBar();
     // A joined board that has lost its host can't change anything.
     if (joined() && !_link->status().connected &&
         (_screen == Screen::Board || _screen == Screen::Details || _screen == Screen::Setup)) {
-        _frame.fillRect(70, 0, 180, 18, 0xA02020u);
+        const int top = hasTopBar() ? BAR_H : 0;
+        _frame.fillRect(70, top, 180, 18, 0xA02020u);
         _frame.setFont(&fonts::Font2);
         _frame.setTextColor(WHITE);
-        _frame.drawString("LOOKING FOR HOST...", SCREEN_W / 2, 9);
+        _frame.drawString("LOOKING FOR HOST...", SCREEN_W / 2, top + 9);
     }
+}
+
+// ---------------------------------------------------------------- top bar
+
+static const char* const TAB_LABELS[5] = {"MODE", "LINK", "LOG", "GAMES", "SETTINGS"};
+static constexpr int TAB_X[6] = {0, 44, 88, 126, 180, 244};
+
+bool Tracker::hasTopBar() const {
+    switch (_screen) {
+        case Screen::Link:
+        case Screen::Log:
+        case Screen::Games:
+        case Screen::Settings: return true;
+        case Screen::Setup: return _step == SetupStep::Mode;
+        default: return false;
+    }
+}
+
+int Tracker::activeTab() const {
+    switch (_screen) {
+        case Screen::Link: return 1;
+        case Screen::Log: return 2;
+        case Screen::Games: return 3;
+        case Screen::Settings: return 4;
+        default: return 0;
+    }
+}
+
+bool Tracker::tapTopBar(int x, int y) {
+    if (y >= BAR_H) return false;
+    for (int i = 0; i < 5; i++) {
+        if (x < TAB_X[i] || x >= TAB_X[i + 1]) continue;
+        _confirming = -1;
+        switch (i) {
+            case 0: leaveSideScreen(); break;
+            case 1:
+                if (_link) _screen = Screen::Link;
+                break;
+            case 2:
+                _page = 0;
+                _screen = Screen::Log;
+                break;
+            case 3:
+                _page = 0;
+                _screen = Screen::Games;
+                break;
+            case 4: _screen = Screen::Settings; break;
+        }
+        return true;
+    }
+    return true;  // the battery area: nothing to do, but nothing underneath either
+}
+
+void Tracker::drawTopBar() {
+    _frame.fillRect(0, 0, SCREEN_W, BAR_H, BLACK);
+    _frame.setFont(&fonts::Font2);
+    _frame.setTextDatum(lgfx::middle_center);
+    for (int i = 0; i < 5; i++) {
+        const int w = TAB_X[i + 1] - TAB_X[i] - 3;
+        const bool active = i == activeTab();
+        _frame.fillRoundRect(TAB_X[i] + 1, 1, w, BAR_H - 3, 6, active ? 0x1F4E8Cu : GREY);
+        if (active) _frame.drawRoundRect(TAB_X[i] + 1, 1, w, BAR_H - 3, 6, WHITE);
+        _frame.setTextColor(active ? WHITE : 0xC0C0C0u);
+        const char* label = i == 0 && _inGame ? "GAME" : TAB_LABELS[i];
+        _frame.drawString(label, TAB_X[i] + 1 + w / 2, 12);
+    }
+    drawBattery(_frame, 246, 5, 56);
+}
+
+// ---------------------------------------------------------------- pick first
+
+// Beside the round button, until the first turn has been picked.
+bool Tracker::pickVisible() const {
+    return _screen == Screen::Board && !_game.solo() && !_game.finished && _game.round == 0 &&
+           !awaitingResult();
+}
+
+Tracker::Rect Tracker::pickButton() const {
+    const Rect menu = menuButton();
+    const int w = 108, h = 28;
+    const int x = fullScreen() ? menu.x - 6 - w : menu.x + menu.w + 6;
+    return {x, menu.y + MENU_R - h / 2, w, h};
 }
 
 void Tracker::drawSetup() {
@@ -885,7 +986,7 @@ void Tracker::drawSetup() {
         }
     }
 
-    drawBattery(_frame, 2, 1);
+    if (!mode) drawBattery(_frame, 2, 1, SCREEN_W - 22);  // the top bar shows it on the mode screen
     _frame.setTextDatum(lgfx::middle_center);
 
     Choice choices[MAX_CHOICES];
@@ -908,13 +1009,7 @@ void Tracker::drawSetup() {
     }
 
     _frame.setFont(&fonts::FreeSans9pt7b);
-    if (mode) {
-        const char* const labels[] = {"TOKENS", "LINK", "SETTINGS"};
-        for (int i = 0; i < 3; i++) {
-            if (i == 0 && !_tokens) continue;
-            button(_frame, {thirdX(i), FOOT_Y, THIRD_W, FOOT_H}, labels[i], GREY);
-        }
-    } else {
+    if (!mode) {
         button(_frame, {FOOT_X, FOOT_Y, FOOT_W, FOOT_H}, "BACK", GREY);
     }
 }
@@ -950,6 +1045,14 @@ void Tracker::drawCenter() {
                 _frame.fillRect(cx - 8, cy + dy - 1, 17, 2, WHITE);
             }
         }
+    }
+    if (pickVisible()) {
+        const Rect r = pickButton();
+        _frame.fillRoundRect(r.x, r.y, r.w, r.h, 14, 0x1F4E8Cu);
+        _frame.drawRoundRect(r.x, r.y, r.w, r.h, 14, WHITE);
+        _frame.setFont(&fonts::FreeSansBold9pt7b);
+        _frame.setTextColor(WHITE);
+        _frame.drawString("PICK FIRST", r.x + r.w / 2, r.y + r.h / 2);
     }
     // The left end of the middle line is clear of every panel's contents.
     if (fullScreen()) drawBattery(_frame, 4, 4);
@@ -1174,7 +1277,6 @@ void Tracker::drawDetails() {
 void Tracker::drawMenu() {
     _frame.setFont(&fonts::FreeSansBold9pt7b);
     for (int i = 0; i < MENU_ITEMS; i++) {
-        if (i == MENU_PICK && (_game.solo() || _game.finished)) continue;
         if (i == MENU_END && _game.finished) continue;
         if (i == MENU_TOKENS && !_tokens) continue;
         const bool confirm = _confirming == i;

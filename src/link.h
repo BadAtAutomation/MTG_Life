@@ -5,7 +5,9 @@
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 #include <Preferences.h>
+#include <WiFi.h>
 
+#include "homenet.h"
 #include "protocol.h"
 #include "ui.h"
 
@@ -18,6 +20,10 @@ class Link : public ui::LinkControls,
              private NimBLEClientCallbacks {
 public:
     explicit Link(ui::Tracker& tracker) : _tracker(tracker) {}
+
+    // The home Wi-Fi. When it is up, tables are hosted and joined over it first,
+    // and a gateway nearby can hand over its login. Optional.
+    void setHomeNetwork(ui::HomeNetwork* home) { _home = home; }
 
     // Starts Bluetooth and goes back to hosting or joining as before.
     bool begin();
@@ -39,10 +45,12 @@ public:
 
 private:
     struct Event {
-        enum Type : uint8_t { PeerIn, PeerOut, Written, Found, HostLost, Notified } type;
+        enum Type : uint8_t { PeerIn, PeerOut, Written, Found, HostLost, Notified, Gateway } type;
         uint16_t conn;
         uint16_t tableId;
         bool open;  // Found: accepting new boards
+        bool wifi;  // Found: seen on the Wi-Fi network, at ip
+        uint32_t ip;
         ble_addr_t address;  // Found: kept in the stack's own form
         uint8_t size;
         uint8_t data[wire::STATE_SIZE];
@@ -53,6 +61,9 @@ private:
         uint16_t conn = 0;
         uint16_t boardId = 0;
         uint32_t dropAtMs = 0;  // disconnect then, unless accepted first
+        uint32_t heardMs = 0;   // Wi-Fi: when it last said anything
+        uint8_t rx[wire::STATE_SIZE + 1] = {};  // Wi-Fi: a frame being received
+        uint8_t rxSize = 0;
     };
     static constexpr int MAX_MEMBERS = 8;
 
@@ -76,6 +87,22 @@ private:
     void noteFound(uint16_t tableId);
     void advertise(bool open);
     void startScan();
+
+    // Wi-Fi. A frame is one length byte and then that many bytes of the same
+    // messages Bluetooth carries.
+    bool wifiUp() const { return _home && _home->homeState() == ui::HomeNetwork::Connected; }
+    static bool isWifi(uint16_t conn) { return conn >= WIFI_CONN; }
+    bool writeFrame(WiFiClient& c, const uint8_t* data, size_t size);
+    bool readFrame(WiFiClient& c, uint8_t* buf, uint8_t& have, uint8_t* out, size_t& size);
+    void wifiHostTick(uint32_t now);
+    void dropPeer(Peer& peer);
+    void connectTcp(const Event& found);
+    void wifiClientTick(uint32_t now);
+    void dropTcp();
+    bool linked() const { return _toHost || _viaWifi; }
+    static void discoverTask(void* self);
+    void gatewayTick(uint32_t now);
+    void fetchLogin(const Event& gateway);
     void stopRadio();
     bool isMember(uint16_t boardId) const;
     void remember(uint16_t boardId);
@@ -84,7 +111,30 @@ private:
         if (c > _change) _change = c;
     }
 
+    static constexpr uint16_t WIFI_CONN = 0x1000;  // Peer.conn of a Wi-Fi peer, plus its slot
+    static constexpr uint16_t PORT = 4848;
+
     ui::Tracker& _tracker;
+    ui::HomeNetwork* _home = nullptr;
+    WiFiServer _tcpServer{PORT};
+    WiFiClient _tcp[ui::MAX_LINKED];  // host: a board each, by Peer slot
+    bool _listening = false;
+    int8_t _openAdvertised = -1;  // what the Wi-Fi service says about new boards
+    uint32_t _nextMdnsMs = 0;
+    WiFiClient _tcpClient;  // client: the host
+    bool _viaWifi = false;
+    uint8_t _clientRx[wire::STATE_SIZE + 1] = {};
+    uint8_t _clientRxSize = 0;
+    uint32_t _bleAfterMs = 0;  // client: Bluetooth hosts wait while Wi-Fi gets the first go
+    volatile bool _discover = false;
+    NimBLEClient* _gwClient = nullptr;
+    uint32_t _nextGatewayMs = 0;  // next Bluetooth look for a gateway
+    char _gwName[28] = "";  // the gateway that gave this board its Wi-Fi login
+    char _gwSsid[33] = "";  // ...and the network it was for
+    uint32_t _nextStatusMs = 0;
+    void refreshStatus(uint32_t now);
+    void rememberGateway(const char* name, const char* ssid);
+    uint32_t _nextFetchMs = 0;    // no new attempt to read a gateway before this
     ui::LinkStatus _status;
     Preferences _prefs;
     QueueHandle_t _queue = nullptr;

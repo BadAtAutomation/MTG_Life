@@ -6,6 +6,7 @@
 #include "game.h"
 #include "journal.h"
 #include "homenet.h"
+#include "updater.h"
 #include "protocol.h"
 #include "records.h"
 #include "settings.h"
@@ -102,6 +103,10 @@ public:
     void setTokens(const tokens::Catalog* tokens) { _tokens = tokens; }
     // Lets the board join a home Wi-Fi network. Optional.
     void setHomeNetwork(HomeNetwork* net) { _net = net; }
+    // Lets the board update its own firmware over Wi-Fi. Optional.
+    void setUpdater(Updater* updater) { _upd = updater; }
+    // A file sent from a phone is being written: show how far it is.
+    void showUpdateProgress(int percent);
     // Advances animations. Returns true if the screen needs redrawing.
     bool tick(uint32_t nowMs);
     void draw();
@@ -109,7 +114,7 @@ public:
 private:
     enum class Screen {
         Setup, Board, Details, Menu, Picking, Phones, Link, Settings, PoweringOff,
-        EndGame, Result, Log, Games, DeckPick, Wifi, WifiKeys, Tokens
+        EndGame, Result, Log, Games, DeckPick, Wifi, WifiKeys, Tokens, Update
     };
     struct Seat {
         Rect area;
@@ -162,7 +167,9 @@ private:
     void drawLog();
     void drawGames();
     void drawDeckPick();
-    void drawBattery(LovyanGFX& g, int x, int y);
+    // `markDx` is where the gateway symbol goes, from x; a negative offset puts it to the
+    // left, and 0 leaves it out.
+    void drawBattery(LovyanGFX& g, int x, int y, int markDx = 58);
     void drawCenter();
     // True when one player is left and the result hasn't been recorded.
     bool awaitingResult() const {
@@ -197,6 +204,13 @@ private:
 
     Grid detailGrid() const;
     Rect menuButton() const;  // bounds of the round menu button on the board
+    Rect pickButton() const;  // the "pick first" pill beside it
+    bool pickVisible() const;
+    // The menu along the top of the mode, link, log, games and settings screens.
+    bool hasTopBar() const;
+    int activeTab() const;
+    bool tapTopBar(int x, int y);
+    void drawTopBar();
     bool onMenuButton(int x, int y) const;
     Seat seat(int player) const;
     int seatAt(int x, int y) const;
@@ -242,6 +256,9 @@ private:
     };
     static constexpr int MAX_KEYS = 34;
     int keyboardKeys(Key* out) const;
+    void openUpdate();
+    void tapUpdate(int x, int y);
+    void drawUpdate();
     void tapWifi(int x, int y);
     void tapWifiKeys(int x, int y);
     void drawWifi();
@@ -286,6 +303,9 @@ private:
 
     HomeNetwork* _net = nullptr;
     uint32_t _netSeen = 0;
+    Updater* _upd = nullptr;
+    uint32_t _updSeen = 0;
+    int _webUpdatePercent = -1;  // a file from a phone is arriving
     bool _showList = false;       // Wi-Fi screen: list of networks, not the status
     bool _confirmForget = false;
     bool _typingName = false;     // keyboard: the network name, not its password

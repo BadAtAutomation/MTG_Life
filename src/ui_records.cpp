@@ -60,7 +60,17 @@ void Tracker::clockWasSet() {
 
 // ---------------------------------------------------------------- battery
 
-void Tracker::drawBattery(LovyanGFX& g, int x, int y) {
+void Tracker::drawBattery(LovyanGFX& g, int x, int y, int markDx) {
+    // A small router: shown while this board is on the network its gateway gave it.
+    if (markDx && _link && _link->status().gateway[0]) {
+        const int gx = x + markDx;
+        g.fillRect(gx, y, 18, 16, BLACK);
+        g.fillRect(gx + 1, y + 8, 14, 6, 0x50D060u);
+        g.fillRect(gx + 3, y + 3, 2, 5, 0x50D060u);
+        g.fillRect(gx + 11, y + 3, 2, 5, 0x50D060u);
+        g.fillRect(gx + 3, y + 10, 2, 2, BLACK);
+        g.fillRect(gx + 7, y + 10, 2, 2, BLACK);
+    }
     if (_batteryPercent < 0) return;
     const bool low = _batteryPercent <= 15 && !_usb;
     const uint32_t color = low ? RED : WHITE;
@@ -196,14 +206,10 @@ void Tracker::drawResult() {
 static const Tracker::Rect FOOT4[4] = {
     {6, FOOT_Y, 74, FOOT_H}, {84, FOOT_Y, 74, FOOT_H},
     {162, FOOT_Y, 74, FOOT_H}, {240, FOOT_Y, 74, FOOT_H}};
-static const Tracker::Rect TAB{236, 2, 78, 26};
 
 void Tracker::tapLog(int x, int y) {
     const int pages = (_log.size + LOG_LINES - 1) / LOG_LINES;
-    if (TAB.contains(x, y)) {
-        _page = 0;
-        _screen = Screen::Games;
-    } else if (FOOT4[0].contains(x, y) && _page > 0) {
+    if (FOOT4[0].contains(x, y) && _page > 0) {
         _page--;
     } else if (FOOT4[1].contains(x, y) && _page + 1 < pages) {
         _page++;
@@ -220,7 +226,6 @@ void Tracker::drawLog() {
     _frame.setTextColor(WHITE);
     _frame.setFont(&fonts::FreeSansBold9pt7b);
     _frame.drawString("GAME LOG", 110, 15);
-    button(_frame, TAB, "GAMES", GREY);
     _frame.setFont(&fonts::Font2);
     if (joined()) {
         _frame.setTextColor(WHITE);
@@ -262,10 +267,7 @@ void Tracker::drawLog() {
 
 void Tracker::tapGames(int x, int y) {
     const int total = _archive ? _archive->gameCount() : 0;
-    if (TAB.contains(x, y)) {
-        _page = 0;
-        _screen = Screen::Log;
-    } else if (FOOT4[0].contains(x, y) && _page > 0) {
+    if (FOOT4[0].contains(x, y) && _page > 0) {
         _page--;
     } else if (FOOT4[1].contains(x, y) && (_page + 1) * GAMES_PER_PAGE < total) {
         _page++;
@@ -279,7 +281,6 @@ void Tracker::drawGames() {
     _frame.setFont(&fonts::FreeSansBold9pt7b);
     const int total = _archive ? _archive->gameCount() : 0;
     _frame.drawString("PAST GAMES (" + String(total) + ")", 110, 15);
-    button(_frame, TAB, "LOG", GREY);
     if (!total) {
         _frame.setFont(&fonts::Font2);
         _frame.drawString("Finish a game with END GAME to save it.", SCREEN_W / 2, 100);

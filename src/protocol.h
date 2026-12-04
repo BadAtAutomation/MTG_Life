@@ -51,6 +51,11 @@ struct LinkStatus {
     uint16_t found[MAX_FOUND] = {};
     int foundCount = 0;
     const char* notice = "";  // why the last attempt failed
+    bool wifi = false;        // the home Wi-Fi is up
+    char wifiName[33] = "";
+    char gateway[28] = "";    // the gateway this Wi-Fi login came from, while on that network
+    bool viaWifi = false;     // Client: the table link runs over Wi-Fi
+    int wifiBoards = 0;       // Host: boards that joined over Wi-Fi
 };
 
 class LinkControls {

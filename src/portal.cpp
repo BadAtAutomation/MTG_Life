@@ -1,10 +1,12 @@
 #include "portal.h"
 
 #include "decks.h"
+#include "ota.h"
 
 #include <ArduinoJson.h>
 #include <Preferences.h>
 #include <ESPmDNS.h>
+#include <Update.h>
 #include <WiFi.h>
 #include <esp_random.h>
 #include <esp_wifi.h>
@@ -15,6 +17,41 @@ extern const char INDEX_HTML[] asm("_binary_web_index_html_start");
 
 namespace web {
 namespace {
+
+// The page that sends a new firmware file to the board.
+const char UPDATE_HTML[] PROGMEM = R"HTML(<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Update firmware</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#10131a;color:#eee;margin:0;padding:16px;max-width:460px}
+h1{font-size:20px}input,button{font-size:16px;padding:10px;margin:6px 0;width:100%;box-sizing:border-box;
+border-radius:8px;border:1px solid #445;background:#1c2230;color:#eee}
+button{background:#2a6df4;border:0;font-weight:600}progress{width:100%;height:18px}
+#msg{margin-top:12px;min-height:3em}small{color:#9aa}a{color:#8ab4ff}
+</style></head><body>
+<h1>Update firmware</h1>
+<p>Pick the update file (<b>mtg-life-app.bin</b>) from the project's releases page, then send it.
+The board restarts by itself afterwards.</p>
+<input id="file" type="file" accept=".bin">
+<button id="go">Send the update</button>
+<progress id="bar" max="100" value="0" hidden></progress>
+<div id="msg"></div>
+<small>Installed version: <span id="ver">...</span> &middot; <a href="/">Back</a></small>
+<script>
+const $=id=>document.getElementById(id);
+fetch('/state').then(r=>r.json()).then(s=>{$('ver').textContent=s.version||'unknown'}).catch(()=>{});
+$('go').onclick=()=>{
+  const f=$('file').files[0];
+  if(!f){$('msg').textContent='Choose the file first.';return}
+  if(!/\.bin$/i.test(f.name)){$('msg').textContent='That is not a .bin file.';return}
+  const x=new XMLHttpRequest();
+  x.open('POST','/update');
+  $('bar').hidden=false;$('go').disabled=true;
+  x.upload.onprogress=e=>{if(e.lengthComputable)$('bar').value=e.loaded*100/e.total};
+  x.onload=()=>{$('msg').textContent=x.status==200?'Done. The board is restarting; this page works again in about 20 seconds.':'Failed: '+x.responseText;$('go').disabled=false};
+  x.onerror=()=>{$('msg').textContent='The connection dropped. If the board restarted, the update worked.';$('go').disabled=false};
+  const d=new FormData();d.append('firmware',f,f.name);x.send(d);
+};
+</script></body></html>)HTML";
 
 constexpr int MAX_PHONES = 8;
 
@@ -63,6 +100,17 @@ bool Portal::setUp() {
     if (!WiFi.softAP(ssid, _password.c_str(), 1, 0, MAX_PHONES)) return false;
     _address = WiFi.softAPIP().toString();
 
+    _server.on("/update", HTTP_GET, [this]() {
+        _server.sendHeader("Cache-Control", "no-cache");
+        _server.send_P(200, "text/html; charset=utf-8", UPDATE_HTML);
+    });
+    _server.on("/update", HTTP_POST,
+               [this]() {
+                   _server.send(_updateOk ? 200 : 500, "text/plain",
+                                _updateOk ? "ok" : String("That is not a valid update file (") + _updateError + ")");
+                   if (_updateOk) _restartAtMs = millis() + 1500;
+               },
+               [this]() { handleUpload(); });
     _server.on("/", HTTP_GET, [this]() {
         _server.sendHeader("Cache-Control", "no-cache");
         _server.send_P(200, "text/html; charset=utf-8", INDEX_HTML);
@@ -113,7 +161,54 @@ bool Portal::handle() {
     _dns.processNextRequest();
     _server.handleClient();
     pollHome();
+    if (_restartAtMs && static_cast<int32_t>(millis() - _restartAtMs) >= 0) {
+        if (_beforeRestart) _beforeRestart();
+        ESP.restart();
+    }
     return _changed;
+}
+
+// The firmware file arrives in pieces; each goes straight into the spare program slot.
+void Portal::handleUpload() {
+    HTTPUpload& upload = _server.upload();
+    if (upload.status == UPLOAD_FILE_START) {
+        _updateOk = false;
+        _updateError = "";
+        if (!ota::setBusy(true)) {
+            _updateError = "An update is already running";
+        } else if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
+            _updateError = Update.errorString();
+            ota::setBusy(false);
+        }
+    } else if (upload.status == UPLOAD_FILE_WRITE) {
+        if (_updateError.length()) return;
+        if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
+            _updateError = Update.errorString();
+            Update.abort();
+            ota::setBusy(false);
+            return;
+        }
+        const size_t total = _server.clientContentLength();
+        if (_updateProgress && total) {
+            const int percent = static_cast<int>(static_cast<uint64_t>(upload.totalSize) * 100 / total);
+            static int shown = -1;
+            if (percent != shown) {  // redrawing the screen is slow, so only when it moves
+                shown = percent;
+                _updateProgress(percent);
+            }
+        }
+    } else if (upload.status == UPLOAD_FILE_END) {
+        if (_updateError.length()) return;
+        if (Update.end(true)) {
+            _updateOk = true;
+        } else {
+            _updateError = Update.errorString();
+        }
+        ota::setBusy(false);
+    } else if (upload.status == UPLOAD_FILE_ABORTED) {
+        Update.abort();
+        ota::setBusy(false);
+    }
 }
 
 // ---------------------------------------------------------------- home Wi-Fi
@@ -509,6 +604,7 @@ String Portal::stateJson() const {
     String j;
     j.reserve(5120);
     j += "{\"id\":" + String(_tracker.gameId());
+    j += ",\"version\":\"" + String(ota::VERSION) + "\"";
     j += ",\"inGame\":" + String(flag(_tracker.inGame()));
     j += ",\"linkLost\":" + String(flag(_tracker.linkLost()));
     j += ",\"format\":\"" + String(g.rules().name) + "\"";

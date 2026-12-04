@@ -55,6 +55,13 @@ public:
     // Joins the saved home network, or leaves it if none is saved.
     void applyHome();
 
+    // A firmware file sent from a phone or computer. `progress` is told how far it is;
+    // `beforeRestart` saves everything, just before the board restarts to use the update.
+    void onUpdate(std::function<void(int)> progress, std::function<void()> beforeRestart) {
+        _updateProgress = std::move(progress);
+        _beforeRestart = std::move(beforeRestart);
+    }
+
 private:
     bool setUp();
     Reply logReply();
@@ -69,6 +76,12 @@ private:
     bool _setUp = false;  // the hotspot has been configured once since startup
     String _ssid, _password, _address;
     bool _changed = false;
+    std::function<void(int)> _updateProgress;
+    std::function<void()> _beforeRestart;
+    bool _updateOk = false;
+    String _updateError;
+    uint32_t _restartAtMs = 0;
+    void handleUpload();
 
     void pollHome();
     void startMdns();

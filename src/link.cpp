@@ -1,11 +1,29 @@
 #include "link.h"
 
+#include <ArduinoJson.h>
+#include <ESPmDNS.h>
+#include <errno.h>
+#include <esp_wifi.h>
+#include <lwip/sockets.h>
+#include <mdns.h>
+
 namespace net {
 namespace {
 
 const char* const SERVICE_UUID = "7b1e0001-5c2a-4f6e-9a3d-4d54474c4946";
 const char* const TO_HOST_UUID = "7b1e0002-5c2a-4f6e-9a3d-4d54474c4946";
 const char* const TO_CLIENTS_UUID = "7b1e0003-5c2a-4f6e-9a3d-4d54474c4946";
+// A gateway hands out the home Wi-Fi login (see gateway/main.cpp).
+const char* const GATEWAY_UUID = "7b1e0010-5c2a-4f6e-9a3d-4d54474c4946";
+const char* const LOGIN_UUID = "7b1e0011-5c2a-4f6e-9a3d-4d54474c4946";
+
+constexpr uint32_t WIFI_FIRST_MS = 15000;    // Bluetooth hosts wait this long for Wi-Fi to find one
+constexpr uint32_t GATEWAY_LOOK_MS = 4000;
+constexpr uint32_t GATEWAY_EVERY_MS = 45000;
+constexpr uint32_t GATEWAY_RETRY_MS = 60000;
+constexpr uint32_t GATEWAY_ONLINE_MS = 300000;  // looking again while on Wi-Fi, if none is known
+constexpr uint32_t MDNS_EVERY_MS = 3000;
+constexpr uint32_t TCP_CONNECT_MS = 2500;
 
 constexpr uint32_t HEARTBEAT_MS = 2000;      // host repeats the state this often
 constexpr uint32_t HOST_SILENT_MS = 7000;    // client gives up and reconnects
@@ -26,6 +44,8 @@ bool Link::begin() {
     snprintf(name, sizeof(name), "MTGL-%04X", _status.myId);
     if (!_queue || !NimBLEDevice::init(name)) return false;
     NimBLEDevice::setMTU(255);
+    NimBLEDevice::setSecurityAuth(false, false, true);  // for reading a gateway's login
+    xTaskCreate(discoverTask, "mtgdisc", 6144, this, 1, nullptr);
 
     _server = NimBLEDevice::createServer();
     _server->setCallbacks(this, false);
@@ -39,6 +59,8 @@ bool Link::begin() {
 
     _prefs.begin("mtglink", false);
     _prefs.getBytes("members", _members, sizeof(_members));
+    _prefs.getString("gwname", _gwName, sizeof(_gwName));
+    _prefs.getString("gwssid", _gwSsid, sizeof(_gwSsid));
     _savedView = _prefs.getInt("view", -1);
     _tracker.setView(_savedView);
     const int role = _prefs.getInt("role", ui::LinkStatus::Off);
@@ -48,6 +70,7 @@ bool Link::begin() {
         advertise(false);
     } else if (role == ui::LinkStatus::Client && _status.hostId) {
         _status.role = ui::LinkStatus::Client;
+        _bleAfterMs = millis() + WIFI_FIRST_MS;
         startScan();
     }
     return true;
@@ -78,6 +101,7 @@ void Link::join(uint16_t hostId) {
     _status.role = ui::LinkStatus::Client;
     _status.hostId = hostId;
     _retryAtMs = millis();
+    _bleAfterMs = millis() + WIFI_FIRST_MS;
     _status.connected = false;
     save();  // scanning carries on until the host is seen again
 }
@@ -93,9 +117,10 @@ void Link::leave() {
 }
 
 bool Link::send(const ui::Command& c) {
-    if (_status.role != ui::LinkStatus::Client || !_status.connected || !_toHost) return false;
+    if (_status.role != ui::LinkStatus::Client || !_status.connected || !linked()) return false;
     uint8_t data[wire::COMMAND_SIZE];
     wire::encodeCommand(data, c);
+    if (_viaWifi) return writeFrame(_tcpClient, data, sizeof(data));
     return _toHost->writeValue(data, sizeof(data), true);
 }
 
@@ -120,6 +145,11 @@ void Link::advertise(bool open) {
 }
 
 void Link::startScan() {
+    // While Wi-Fi gets the first go, Bluetooth scanning would only get in its way.
+    if (_status.role == ui::LinkStatus::Client && wifiUp() &&
+        static_cast<int32_t>(millis() - _bleAfterMs) < 0) {
+        return;
+    }
     NimBLEScan* scan = NimBLEDevice::getScan();
     scan->setScanCallbacks(this, true);
     scan->setActiveScan(true);
@@ -134,9 +164,16 @@ void Link::stopRadio() {
     NimBLEDevice::getScan()->stop();
     NimBLEDevice::getAdvertising()->stop();
     for (Peer& peer : _peers) {
-        if (peer.used) _server->disconnect(peer.conn);
+        if (peer.used) dropPeer(peer);
         peer = Peer();
     }
+    if (_listening) {
+        _tcpServer.end();
+        mdns_service_remove("_mtglife", "_tcp");
+        _listening = false;
+        _openAdvertised = -1;
+    }
+    dropTcp();
     _toHost = nullptr;
     if (_client && _client->isConnected()) _client->disconnect();
     _status.connected = false;
@@ -170,6 +207,16 @@ void Link::onWrite(NimBLECharacteristic* c, NimBLEConnInfo& info) {
 }
 
 void Link::onResult(const NimBLEAdvertisedDevice* device) {
+    if (device->isAdvertisingService(NimBLEUUID(GATEWAY_UUID))) {
+        Event g{};
+        g.type = Event::Gateway;
+        g.address = *device->getAddress().getBase();
+        const std::string name = device->getName();
+        g.size = std::min<size_t>(name.size(), sizeof(_gwName) - 1);
+        memcpy(g.data, name.data(), g.size);
+        if (uxQueueSpacesAvailable(_queue) > 8) xQueueSend(_queue, &g, 0);
+        return;
+    }
     if (!device->isAdvertisingService(NimBLEUUID(SERVICE_UUID))) return;
     const std::string info = device->getManufacturerData();
     if (info.size() != 6 || info[2] != 'M') return;
@@ -193,6 +240,8 @@ Link::Change Link::handle() {
     // A limit keeps a busy radio from holding up touches.
     for (int i = 0; i < 16 && xQueueReceive(_queue, &e, 0) == pdTRUE; i++) process(e);
     const uint32_t now = millis();
+    gatewayTick(now);
+    refreshStatus(now);
     if (_status.role == ui::LinkStatus::Host) hostTick(now);
     else clientTick(now);
     if (_tracker.view() != _savedView) {
@@ -203,6 +252,10 @@ Link::Change Link::handle() {
 }
 
 void Link::process(const Event& e) {
+    if (e.type == Event::Gateway) {
+        fetchLogin(e);
+        return;
+    }
     if (_status.role == ui::LinkStatus::Host) hostEvent(e);
     else clientEvent(e);
 }
@@ -235,6 +288,7 @@ void Link::hostEvent(const Event& e) {
         changed(Redraw);
     } else if (e.type == Event::Written && e.size) {
         if (e.data[0] == wire::HELLO && e.size == wire::HELLO_SIZE) {
+            if (found->accepted && isWifi(found->conn)) return;  // just a keep-alive
             if (e.data[1] == wire::VERSION) greet(*found, wire::get16(e.data + 2));
         } else if (found->accepted) {
             ui::Command c;
@@ -258,12 +312,20 @@ void Link::greet(Peer& peer, uint16_t boardId) {
         changed(Redraw);
     } else {
         const uint8_t denied = wire::DENIED;
-        _toClients->notify(&denied, 1, peer.conn);
+        if (isWifi(peer.conn)) {
+            writeFrame(_tcp[peer.conn - WIFI_CONN], &denied, 1);
+        } else {
+            _toClients->notify(&denied, 1, peer.conn);
+        }
         peer.dropAtMs = millis() + DENY_GRACE_MS;
     }
 }
 
 void Link::sendState(const Peer& peer, const uint8_t* data) {
+    if (isWifi(peer.conn)) {
+        writeFrame(_tcp[peer.conn - WIFI_CONN], data, wire::STATE_SIZE);
+        return;
+    }
     // A packet that doesn't fit would arrive cut short, so don't send it.
     if (_server->getPeerMTU(peer.conn) >= NEEDED_MTU) {
         _toClients->notify(data, wire::STATE_SIZE, peer.conn);
@@ -271,13 +333,20 @@ void Link::sendState(const Peer& peer, const uint8_t* data) {
 }
 
 void Link::hostTick(uint32_t now) {
+    wifiHostTick(now);
     int accepted = 0, connected = 0;
     for (Peer& peer : _peers) {
         if (!peer.used) continue;
         connected++;
         if (peer.accepted) accepted++;
         if (peer.dropAtMs && static_cast<int32_t>(now - peer.dropAtMs) >= 0) {
-            _server->disconnect(peer.conn);
+            const bool wifi = isWifi(peer.conn);
+            dropPeer(peer);
+            if (wifi) {
+                peer = Peer();
+                changed(Redraw);
+                continue;
+            }
             peer.dropAtMs = now + DENY_GRACE_MS;  // until the disconnect is reported
         }
     }
@@ -311,18 +380,23 @@ void Link::hostTick(uint32_t now) {
 void Link::clientEvent(const Event& e) {
     if (e.type == Event::Found) {
         if (_status.role == ui::LinkStatus::Searching && e.open) noteFound(e.tableId);
-        if (_status.role == ui::LinkStatus::Client && e.tableId == _status.hostId && !_toHost &&
+        // Bluetooth hosts wait while Wi-Fi gets the first go.
+        const bool waiting = !e.wifi && wifiUp() && static_cast<int32_t>(millis() - _bleAfterMs) < 0;
+        if (_status.role == ui::LinkStatus::Client && e.tableId == _status.hostId && !waiting &&
             static_cast<int32_t>(millis() - _retryAtMs) >= 0) {
-            connectTo(e);
+            // Wi-Fi is better than Bluetooth, so a board on Bluetooth moves over when it can.
+            if (e.wifi && !_viaWifi) connectTcp(e);
+            else if (!e.wifi && !linked()) connectTo(e);
         }
     } else if (_status.role != ui::LinkStatus::Client) {
         return;
     } else if (e.type == Event::HostLost) {
         // A late report about an earlier connection must not end the new one.
-        if (_client && _client->isConnected()) return;
+        if (_viaWifi || (_client && _client->isConnected())) return;
         _toHost = nullptr;
         if (_status.connected) changed(Redraw);
         _status.connected = false;
+        _bleAfterMs = millis() + WIFI_FIRST_MS;
         startScan();
     } else if (e.type == Event::Notified && e.size) {
         if (e.data[0] == wire::DENIED) {
@@ -398,18 +472,326 @@ void Link::clientTick(uint32_t now) {
             changed(Redraw);
         }
     }
+    wifiClientTick(now);
     if (_status.role != ui::LinkStatus::Client) return;
-    if (_toHost && now - _lastHeardMs > HOST_SILENT_MS) {
-        _toHost = nullptr;
+    if (linked() && static_cast<int32_t>(now - _lastHeardMs) > static_cast<int32_t>(HOST_SILENT_MS)) {
+        if (_viaWifi) {
+            dropTcp();
+        } else {
+            _toHost = nullptr;
+            _client->disconnect();
+        }
         _status.connected = false;
-        _client->disconnect();
+        _bleAfterMs = now + WIFI_FIRST_MS;
         changed(Redraw);
         startScan();
     }
-    if (!_toHost && !NimBLEDevice::getScan()->isScanning() &&
+    if (!linked() && !NimBLEDevice::getScan()->isScanning() &&
         !(_client && _client->isConnected())) {
         startScan();
     }
+}
+
+// ---------------------------------------------------------------- Wi-Fi
+
+// Mesh routers forget where a quiet board is and then drop packets meant for it. A little
+// traffic to the router now and then keeps the way open.
+static void keepPathOpen() {
+    static WiFiUDP udp;
+    if (udp.beginPacket(WiFi.gatewayIP(), 9)) {
+        udp.write(static_cast<uint8_t>(0));
+        udp.endPacket();
+    }
+}
+
+bool Link::writeFrame(WiFiClient& c, const uint8_t* data, size_t size) {
+    if (c.fd() < 0 || size > wire::STATE_SIZE) return false;
+    uint8_t frame[wire::STATE_SIZE + 1];
+    frame[0] = static_cast<uint8_t>(size);
+    memcpy(frame + 1, data, size);
+    return c.write(frame, size + 1) == size + 1;
+}
+
+// Collects bytes; returns true once a whole frame is in `out`.
+bool Link::readFrame(WiFiClient& c, uint8_t* buf, uint8_t& have, uint8_t* out, size_t& size) {
+    while (c.available()) {
+        const int b = c.read();
+        if (b < 0) break;
+        if (have == 0 && (b == 0 || b > wire::STATE_SIZE)) continue;  // not a frame start
+        buf[have++] = static_cast<uint8_t>(b);
+        if (have == buf[0] + 1) {
+            size = buf[0];
+            memcpy(out, buf + 1, size);
+            have = 0;
+            return true;
+        }
+    }
+    return false;
+}
+
+void Link::dropPeer(Peer& peer) {
+    if (isWifi(peer.conn)) _tcp[peer.conn - WIFI_CONN].stop();
+    else _server->disconnect(peer.conn);
+}
+
+void Link::dropTcp() {
+    _tcpClient.stop();
+    _viaWifi = false;
+    _clientRxSize = 0;
+}
+
+// Host: listens while the home network is up, shows itself by mDNS, takes boards.
+void Link::wifiHostTick(uint32_t now) {
+    const bool up = wifiUp();
+    if (up && !_listening) {
+        _tcpServer.begin();
+        _tcpServer.setNoDelay(true);
+        WiFi.setSleep(false);
+        _listening = true;
+        _nextMdnsMs = 0;
+    } else if (!up && _listening) {
+        for (Peer& peer : _peers) {
+            if (peer.used && isWifi(peer.conn)) {
+                dropPeer(peer);
+                peer = Peer();
+            }
+        }
+        _tcpServer.end();
+        _listening = false;
+        _openAdvertised = -1;
+        changed(Redraw);
+    }
+    if (!_listening) return;
+
+    // The name service is lost whenever the Wi-Fi code restarts it, so look now and then.
+    const int8_t open = _tracker.linkScreenOpen() ? 1 : 0;
+    if (static_cast<int32_t>(now - _nextMdnsMs) >= 0 || open != _openAdvertised) {
+        _nextMdnsMs = now + MDNS_EVERY_MS;
+        esp_wifi_set_ps(WIFI_PS_NONE);  // a dozing radio answers other boards late
+        keepPathOpen();
+        // Setting a detail tells whether the service is there: it is lost whenever the
+        // Wi-Fi code restarts the name service, and then it is added again.
+        char id[8];
+        snprintf(id, sizeof(id), "%04X", _status.myId);
+        esp_err_t err = mdns_service_txt_item_set("_mtglife", "_tcp", "open", open ? "1" : "0");
+        if (err != ESP_OK) {
+            const bool added = MDNS.addService("mtglife", "tcp", PORT);
+            Serial.printf("Wi-Fi table: service added %d\n", added);
+            if (!added) return;
+            err = mdns_service_txt_item_set("_mtglife", "_tcp", "open", open ? "1" : "0");
+        }
+        mdns_service_txt_item_set("_mtglife", "_tcp", "id", id);
+        _openAdvertised = err == ESP_OK ? open : -1;
+    }
+
+    WiFiClient fresh = _tcpServer.accept();
+    if (fresh) {
+        int slot = -1;
+        for (int i = 0; i < ui::MAX_LINKED && slot < 0; i++) {
+            if (!_peers[i].used) slot = i;
+        }
+        if (slot < 0) {
+            fresh.stop();
+        } else {
+            fresh.setNoDelay(true);
+            _tcp[slot] = fresh;
+            Peer& peer = _peers[slot];
+            peer = Peer();
+            peer.used = true;
+            peer.conn = WIFI_CONN + slot;
+            peer.dropAtMs = now + HELLO_WAIT_MS;
+            peer.heardMs = now;
+        }
+    }
+    for (int i = 0; i < ui::MAX_LINKED; i++) {
+        Peer& peer = _peers[i];
+        if (!peer.used || !isWifi(peer.conn)) continue;
+        Event e{};
+        e.type = Event::Written;
+        e.conn = peer.conn;
+        size_t size = 0;
+        while (readFrame(_tcp[i], peer.rx, peer.rxSize, e.data, size)) {
+            e.size = size;
+            peer.heardMs = now;
+            hostEvent(e);
+            if (!peer.used) break;
+        }
+        // A board that says nothing for a while is gone. Boards repeat their hello for this.
+        if (peer.used && peer.accepted && static_cast<int32_t>(now - peer.heardMs) > static_cast<int32_t>(HOST_SILENT_MS)) {
+            _tcp[i].stop();
+            peer = Peer();
+            changed(Redraw);
+        }
+    }
+}
+
+// Client: the Wi-Fi worker finds hosts; this connects and listens.
+void Link::connectTcp(const Event& found) {
+    NimBLEDevice::getScan()->stop();
+    WiFi.setSleep(false);  // a sleeping radio makes the first packets slow
+    dropTcp();
+    const bool reached = _tcpClient.connect(IPAddress(found.ip), PORT, TCP_CONNECT_MS);
+    if (reached) {
+        _tcpClient.setNoDelay(true);
+        uint8_t hello[wire::HELLO_SIZE];
+        wire::encodeHello(hello, _status.myId);
+        if (writeFrame(_tcpClient, hello, sizeof(hello))) {
+            _viaWifi = true;
+            _lastHeardMs = millis();
+            if (_toHost) {  // moved over from Bluetooth
+                _toHost = nullptr;
+                if (_client && _client->isConnected()) _client->disconnect();
+            }
+            return;
+        }
+        _tcpClient.stop();
+    }
+    _retryAtMs = millis() + (linked() ? 5000 : 1500);
+    if (!linked()) startScan();
+}
+
+void Link::wifiClientTick(uint32_t now) {
+    // The worker only looks while there is something to find.
+    _discover = wifiUp() && (!linked() || (!_viaWifi && _status.role == ui::LinkStatus::Client)) &&
+                (_status.role == ui::LinkStatus::Searching ||
+                 (_status.role == ui::LinkStatus::Client &&
+                  static_cast<int32_t>(now - _retryAtMs) >= 0));
+    // A dozing radio answers other boards late, so stay awake while looking for a table.
+    static uint32_t awakeMs = 0;
+    if (_discover && now - awakeMs > 3000) {
+        awakeMs = now;
+        esp_wifi_set_ps(WIFI_PS_NONE);
+        keepPathOpen();
+    }
+    if (!_viaWifi) return;
+    // Tell the host this board is still here.
+    static uint32_t keepAliveMs = 0;
+    if (now - keepAliveMs > HEARTBEAT_MS) {
+        keepAliveMs = now;
+        uint8_t hello[wire::HELLO_SIZE];
+        wire::encodeHello(hello, _status.myId);
+        writeFrame(_tcpClient, hello, sizeof(hello));
+    }
+    Event e{};
+    e.type = Event::Notified;
+    size_t size = 0;
+    while (readFrame(_tcpClient, _clientRx, _clientRxSize, e.data, size)) {
+        e.size = size;
+        clientEvent(e);
+        if (!_viaWifi) return;
+    }
+}
+
+// Asks the network for tables. A search takes seconds, so it runs on its own task.
+void Link::discoverTask(void* self) {
+    Link* link = static_cast<Link*>(self);
+    while (true) {
+        vTaskDelay(pdMS_TO_TICKS(500));
+        if (!link->_discover) continue;
+        const int n = MDNS.queryService("mtglife", "tcp");
+        for (int i = 0; i < n && link->_discover; i++) {
+            Event e{};
+            e.type = Event::Found;
+            e.wifi = true;
+            e.open = MDNS.txt(i, "open") == "1";
+            e.tableId = static_cast<uint16_t>(strtoul(MDNS.txt(i, "id").c_str(), nullptr, 16));
+            e.ip = static_cast<uint32_t>(MDNS.address(i));
+            if (e.tableId && uxQueueSpacesAvailable(link->_queue) > 8) {
+                xQueueSend(link->_queue, &e, 0);
+            }
+        }
+        vTaskDelay(pdMS_TO_TICKS(1500));
+    }
+}
+
+// ---------------------------------------------------------------- gateway
+
+// Without Wi-Fi, now and then listen for a few seconds for a gateway.
+void Link::gatewayTick(uint32_t now) {
+    if (!_home || !_status.available) return;
+    const ui::HomeNetwork::State state = _home->homeState();
+    if (state == ui::HomeNetwork::Connecting) return;
+    // On Wi-Fi already, only look to learn whether a gateway is here, and only once.
+    if (state == ui::HomeNetwork::Connected && _gwSsid[0]) return;
+    if (_status.role == ui::LinkStatus::Client || _status.role == ui::LinkStatus::Searching) return;
+    if (static_cast<int32_t>(now - _nextGatewayMs) < 0) return;
+    _nextGatewayMs = now + (state == ui::HomeNetwork::Connected ? GATEWAY_ONLINE_MS : GATEWAY_EVERY_MS);
+    NimBLEScan* scan = NimBLEDevice::getScan();
+    if (scan->isScanning()) return;
+    scan->setScanCallbacks(this, true);
+    scan->setActiveScan(true);
+    scan->setInterval(100);
+    scan->setWindow(60);
+    scan->setMaxResults(0);
+    const bool ok = scan->start(GATEWAY_LOOK_MS, false, true);
+    Serial.printf("Gateway: looking (%d), wifi state %d\n", ok, static_cast<int>(state));
+}
+
+// Reads the home Wi-Fi login from a gateway over an encrypted link and joins it.
+void Link::fetchLogin(const Event& gateway) {
+    if (!_home || _home->homeState() == ui::HomeNetwork::Connecting) return;
+    if (wifiUp() && _gwSsid[0]) return;
+    if (static_cast<int32_t>(millis() - _nextFetchMs) < 0) return;
+    char name[sizeof(_gwName)] = "";
+    memcpy(name, gateway.data, std::min<size_t>(gateway.size, sizeof(name) - 1));
+    _nextFetchMs = millis() + GATEWAY_RETRY_MS;
+    NimBLEDevice::getScan()->stop();
+    if (!_gwClient) {
+        _gwClient = NimBLEDevice::createClient();
+        _gwClient->setConnectTimeout(CONNECT_TIMEOUT_MS);
+    }
+    bool joined = false;
+    if (_gwClient->connect(NimBLEAddress(gateway.address)) && _gwClient->secureConnection()) {
+        NimBLERemoteService* service = _gwClient->getService(GATEWAY_UUID);
+        NimBLERemoteCharacteristic* login =
+            service ? service->getCharacteristic(LOGIN_UUID) : nullptr;
+        if (login) {
+            const NimBLEAttValue value = login->readValue();
+            JsonDocument doc;
+            if (!deserializeJson(doc, value.c_str(), value.size()) && doc["s"].is<const char*>()) {
+                const char* ssid = doc["s"].as<const char*>();
+                if (wifiUp()) {
+                    // Already online: just learn whether this is the gateway's network.
+                    if (_home->homeName() == ssid) rememberGateway(name, ssid);
+                } else if (_home->joinHome(ssid, doc["p"] | "")) {
+                    joined = true;
+                    rememberGateway(name, ssid);
+                }
+            }
+        }
+    }
+    if (_gwClient->isConnected()) _gwClient->disconnect();
+    Serial.println(joined ? "Gateway: joining its network" : "Gateway: no login received");
+    if (_status.role == ui::LinkStatus::Client || _status.role == ui::LinkStatus::Searching) startScan();
+}
+
+void Link::rememberGateway(const char* name, const char* ssid) {
+    snprintf(_gwName, sizeof(_gwName), "%s", name[0] ? name : "Gateway");
+    snprintf(_gwSsid, sizeof(_gwSsid), "%s", ssid);
+    _prefs.putString("gwname", _gwName);
+    _prefs.putString("gwssid", _gwSsid);
+    _nextStatusMs = 0;
+}
+
+// What the screens show about Wi-Fi and the gateway.
+void Link::refreshStatus(uint32_t now) {
+    if (static_cast<int32_t>(now - _nextStatusMs) < 0) return;
+    _nextStatusMs = now + 1000;
+    const bool up = wifiUp();
+    const String name = up ? _home->homeName() : String("");
+    const bool onGateway = up && _gwSsid[0] && name == _gwSsid;
+    int wifiBoards = 0;
+    for (const Peer& peer : _peers) wifiBoards += peer.used && peer.accepted && isWifi(peer.conn);
+    const bool same = up == _status.wifi && name == _status.wifiName &&
+                      onGateway == (_status.gateway[0] != 0) && _viaWifi == _status.viaWifi &&
+                      wifiBoards == _status.wifiBoards;
+    if (same) return;
+    _status.wifi = up;
+    snprintf(_status.wifiName, sizeof(_status.wifiName), "%s", name.c_str());
+    snprintf(_status.gateway, sizeof(_status.gateway), "%s", onGateway ? _gwName : "");
+    _status.viaWifi = _viaWifi;
+    _status.wifiBoards = wifiBoards;
+    changed(Redraw);
 }
 
 // ---------------------------------------------------------------- memory

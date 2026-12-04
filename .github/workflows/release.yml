@@ -19,10 +19,15 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install platformio esptool
+      - name: Put the release number into the firmware
+        if: startsWith(github.ref, 'refs/tags/')
+        run: sed -i "s/FIRMWARE_VERSION=\"[^\"]*\"/FIRMWARE_VERSION=\"${GITHUB_REF_NAME#v}\"/" platformio.ini
       - name: Build
         run: pio run -e esp32s3
       - name: Join into one installable file
         run: python tools/make_image.py site/firmware/mtg-life.bin
+      - name: Keep the program alone for updates over Wi-Fi
+        run: cp .pio/build/esp32s3/firmware.bin site/firmware/mtg-life-app.bin
       - name: Assemble the install page
         run: cp docs/index.html docs/manifest.json site/
       - uses: actions/upload-pages-artifact@v3
@@ -32,7 +37,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: site/firmware/mtg-life.bin
+          files: |
+            site/firmware/mtg-life.bin
+            site/firmware/mtg-life-app.bin
 
   deploy:
     needs: build

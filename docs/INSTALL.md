@@ -47,6 +47,17 @@ This puts the tracker software ("firmware") on your board. You don't need to ins
 
 ## Updating
 
+### Over Wi-Fi (no cable)
+
+Your board keeps its decks, game history and settings. It needs to be on your home Wi-Fi first (on the board: **Settings, Phones, Home Wi-Fi**).
+
+- **From the board:** open the **SETTINGS** tab, press **UPDATE**, then **CHECK**. If there is a newer version, press **INSTALL**. The board downloads it, installs it and restarts by itself. Leave it on and plugged in until it comes back.
+- **From a phone or computer:** download `mtg-life-app.bin` from the [releases page](https://github.com/BadAtAutomation/MTG_Life/releases), open the board's web page, tap **Menu**, then **Update firmware**, choose the file and send it.
+
+Boards installed before this feature existed need one cable or web-installer update first (below). After that, updates work over Wi-Fi.
+
+### With the install page
+
 Open the install page again and install the newer version the same way. Tick **Erase device** if you want a clean start; leave it off to keep saved decks and game history where possible. If something behaves oddly after an update, erase and install again.
 
 ## Going back to the original software

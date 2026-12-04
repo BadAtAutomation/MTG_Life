@@ -8,6 +8,7 @@
 #include "display.h"
 #include "library.h"
 #include "link.h"
+#include "ota.h"
 #include "portal.h"
 #include "power.h"
 #include "storage.h"
@@ -23,6 +24,7 @@ static storage::Store store;
 static lib::Library library;
 static web::Portal portal(tracker, library);
 static net::Link boardLink(tracker);
+static ota::Service updater(&portal);
 
 // data/tokens.tsv, built into the firmware (see platformio.ini).
 extern const char TOKENS_TSV[] asm("_binary_data_tokens_tsv_start");
@@ -354,6 +356,14 @@ static void handleSerial() {
 #endif
 
 // Saves everything and goes into deep sleep. A triple tap restarts the board.
+// Saves everything, ready for the board to restart with a new program.
+static void saveBeforeRestart() {
+    store.saveSettings(tracker.config());
+    store.flush(snapshot());
+    library.flushJournal(tracker.log());
+    boardLink.shutdown();
+}
+
 static void powerOff() {
     show();  // the "powering off" message
     store.saveSettings(tracker.config());
@@ -407,6 +417,14 @@ void setup() {
         tracker.setTokens(&tokenCatalog);
     }
     tracker.setHomeNetwork(&portal);
+    tracker.setUpdater(&updater);
+    portal.onUpdate(
+        [](int percent) {
+            tracker.showUpdateProgress(percent);
+            wake();
+            show();
+        },
+        saveBeforeRestart);
     storage::Snapshot saved{};
     if (store.load(saved) && saved.inGame) tracker.resume(saved.game);
     static journal::Journal savedLog;  // too big for the stack
@@ -414,6 +432,7 @@ void setup() {
     updateBattery();
     applySettings();  // starts the hotspot unless in low power mode
     tracker.setLink(&boardLink);
+    boardLink.setHomeNetwork(&portal);
     boardLink.begin();
     show();
     lastActivityMs = millis();
@@ -438,6 +457,12 @@ void loop() {
         tracker.requestPowerOff();
     }
     if (tracker.powerOffRequested()) powerOff();
+    if (updater.restartPending()) {  // an update from GitHub is in place
+        show();
+        delay(1500);
+        saveBeforeRestart();
+        ESP.restart();
+    }
     if (portal.handle()) {  // a phone changed something
         wake();
         show();
