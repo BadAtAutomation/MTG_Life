@@ -901,7 +901,7 @@ void Tracker::draw() {
 // ---------------------------------------------------------------- top bar
 
 static const char* const TAB_LABELS[5] = {"MODE", "LINK", "LOG", "GAMES", "SETTINGS"};
-static constexpr int TAB_X[6] = {0, 40, 80, 114, 164, 244};
+static constexpr int TAB_X[6] = {0, 46, 88, 124, 174, 244};
 
 bool Tracker::hasTopBar() const {
     switch (_screen) {

@@ -28,7 +28,7 @@ void Tracker::tapUpdate(int x, int y) {
     if (state == Updater::Installing || state == Updater::Done) return;
     if (BACK.contains(x, y)) {
         _screen = Screen::Settings;
-    } else if (ACTION.contains(x, y)) {
+    } else if (ACTION.contains(x, y) && !_config.lowPower()) {  // no Wi-Fi in low power mode
         if (state == Updater::Available) _upd->install();
         else if (state != Updater::Checking) _upd->check();
     }
@@ -61,6 +61,17 @@ void Tracker::drawUpdate() {
     }
     if (!_upd) {
         note("Updates are not available", 100, RED);
+        return;
+    }
+    // Low power mode turns the Wi-Fi off, so there is nothing to check or install with.
+    if (_config.lowPower()) {
+        note("The Wi-Fi is off", 84, RED);
+        note("Low power mode turns it off.", 110, 0xA0A0A0u);
+        note("Turn low power mode off in", 134, 0xA0A0A0u);
+        note("Settings to check for updates.", 154, 0xA0A0A0u);
+        _frame.setFont(&fonts::FreeSansBold9pt7b);
+        button(_frame, ACTION, "CHECK", 0x181818u);
+        button(_frame, BACK, "BACK", GREY);
         return;
     }
     const bool online = _net && _net->homeState() == HomeNetwork::Connected;
