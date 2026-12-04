@@ -599,65 +599,92 @@ void Tracker::tapMenu(int x, int y) {
 
 // ---------------------------------------------------------------- settings
 
-static constexpr int SETTINGS_POWER = settings::ITEM_COUNT;  // confirm id
+// The settings, then the two actions, as one list shown a page at a time.
+static constexpr int SETTINGS_POWER = settings::ITEM_COUNT;  // also the confirm id
+static constexpr int SETTINGS_UPDATE = settings::ITEM_COUNT + 1;
+static constexpr int SETTINGS_ROWS = SETTINGS_UPDATE + 1;
+static constexpr int ROWS_PER_PAGE = 5;
+static constexpr int SETTINGS_PAGES = (SETTINGS_ROWS + ROWS_PER_PAGE - 1) / ROWS_PER_PAGE;
 
-Tracker::Rect Tracker::settingRow(int item) const { return {10, 30 + item * 34, 300, 31}; }
+// Row 0 is power off, then the settings, then the update.
+static int rowItem(int row) {
+    if (row == 0) return SETTINGS_POWER;
+    if (row <= settings::ITEM_COUNT) return row - 1;
+    return SETTINGS_UPDATE;
+}
 
-static constexpr int POWER_X = 6, UPDATE_X = 110, SETTINGS_BACK_X = 214, SETTINGS_FOOT_W = 100;
+Tracker::Rect Tracker::settingRow(int row) const {
+    return {10, 30 + (row % ROWS_PER_PAGE) * 34, 300, 31};
+}
+
+// Back on the left; previous and next page on the right.
+static constexpr Tracker::Rect SETTINGS_BACK{6, FOOT_Y, 100, FOOT_H};
+static constexpr Tracker::Rect SETTINGS_PREV{166, FOOT_Y, 72, FOOT_H};
+static constexpr Tracker::Rect SETTINGS_NEXT{242, FOOT_Y, 72, FOOT_H};
 
 void Tracker::tapSettings(int x, int y) {
-    for (int i = 0; i < settings::ITEM_COUNT; i++) {
-        if (settingRow(i).contains(x, y)) {
+    for (int row = _settingsPage * ROWS_PER_PAGE;
+         row < SETTINGS_ROWS && row < (_settingsPage + 1) * ROWS_PER_PAGE; row++) {
+        if (!settingRow(row).contains(x, y)) continue;
+        const int i = rowItem(row);
+        if (i == SETTINGS_POWER) {
+            if (_confirming == SETTINGS_POWER) requestPowerOff();
+            else _confirming = SETTINGS_POWER;
+        } else if (i == SETTINGS_UPDATE) {
+            _confirming = -1;
+            openUpdate();
+        } else {
             _config.next(i);
             _confirming = -1;
-            return;
         }
-    }
-    if (Rect{POWER_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}.contains(x, y)) {
-        if (_confirming == SETTINGS_POWER) requestPowerOff();
-        else _confirming = SETTINGS_POWER;
         return;
     }
-    if (Rect{UPDATE_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}.contains(x, y)) {
-        _confirming = -1;
-        openUpdate();
-        return;
-    }
-    if (Rect{SETTINGS_BACK_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}.contains(x, y)) {
+    if (SETTINGS_BACK.contains(x, y)) {
         _confirming = -1;
         leaveSideScreen();
+    } else if (SETTINGS_PREV.contains(x, y) && _settingsPage > 0) {
+        _settingsPage--;
+        _confirming = -1;
+    } else if (SETTINGS_NEXT.contains(x, y) && _settingsPage + 1 < SETTINGS_PAGES) {
+        _settingsPage++;
+        _confirming = -1;
     }
 }
 
 void Tracker::drawSettings() {
-    _frame.setTextColor(WHITE);
-    _frame.setFont(&fonts::FreeSansBold9pt7b);
-    if (_config.lowPower()) {
-        _frame.setTextColor(YELLOW);
-        _frame.drawString("LOW POWER: PHONE WI-FI OFF", SCREEN_W / 2, 14);
-    } else {
-        _frame.drawString("SETTINGS", SCREEN_W / 2, 14);
-    }
-    for (int i = 0; i < settings::ITEM_COUNT; i++) {
-        const Rect r = settingRow(i);
-        const bool highlight = i == settings::LowPower && _config.lowPower();
-        _frame.fillRoundRect(r.x, r.y, r.w, r.h, 6, highlight ? 0x1F6B3Au : GREY);
+    for (int row = _settingsPage * ROWS_PER_PAGE;
+         row < SETTINGS_ROWS && row < (_settingsPage + 1) * ROWS_PER_PAGE; row++) {
+        const int i = rowItem(row);
+        const Rect r = settingRow(row);
+        const bool confirm = i == SETTINGS_POWER && _confirming == SETTINGS_POWER;
+        uint32_t color = GREY;
+        if (i == settings::LowPower && _config.lowPower()) color = 0x1F6B3Au;
+        if (confirm) color = 0xA02020u;
+        _frame.fillRoundRect(r.x, r.y, r.w, r.h, 6, color);
         _frame.setFont(&fonts::FreeSans9pt7b);
         _frame.setTextColor(WHITE);
         _frame.setTextDatum(lgfx::middle_left);
-        _frame.drawString(settings::option(i).title, r.x + 10, r.y + r.h / 2);
+        const char* title = i == SETTINGS_UPDATE ? "UPDATE FIRMWARE"
+                            : i == SETTINGS_POWER ? (confirm ? "TAP AGAIN TO POWER OFF" : "POWER OFF")
+                                                  : settings::option(i).title;
+        _frame.drawString(title, r.x + 10, r.y + r.h / 2);
         _frame.setFont(&fonts::FreeSansBold9pt7b);
         _frame.setTextColor(YELLOW);
         _frame.setTextDatum(lgfx::middle_right);
-        _frame.drawString(_config.name(i), r.x + r.w - 10, r.y + r.h / 2);
+        String value;
+        if (i == SETTINGS_UPDATE) value = _upd ? _upd->version() : "";
+        else if (i == SETTINGS_POWER) value = confirm ? "" : ">";
+        else value = _config.name(i);
+        _frame.drawString(value, r.x + r.w - 10, r.y + r.h / 2);
         _frame.setTextDatum(lgfx::middle_center);
     }
-    const bool confirm = _confirming == SETTINGS_POWER;
     _frame.setFont(&fonts::FreeSansBold9pt7b);
-    button(_frame, {POWER_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}, confirm ? "CONFIRM" : "POWER",
-           confirm ? 0xA02020u : GREY);
-    button(_frame, {UPDATE_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}, "UPDATE", GREY);
-    button(_frame, {SETTINGS_BACK_X, FOOT_Y, SETTINGS_FOOT_W, FOOT_H}, "BACK", GREY);
+    button(_frame, SETTINGS_BACK, "BACK", GREY);
+    button(_frame, SETTINGS_PREV, "PREV", _settingsPage > 0 ? GREY : 0x181818u);
+    button(_frame, SETTINGS_NEXT, "NEXT", _settingsPage + 1 < SETTINGS_PAGES ? GREY : 0x181818u);
+    _frame.setFont(&fonts::Font2);
+    _frame.setTextColor(0xA0A0A0u);
+    _frame.drawString(String(_settingsPage + 1) + "/" + String(SETTINGS_PAGES), 136, FOOT_Y + FOOT_H / 2);
 }
 
 void Tracker::leaveSideScreen() { _screen = _inGame ? Screen::Board : Screen::Setup; }
@@ -874,7 +901,7 @@ void Tracker::draw() {
 // ---------------------------------------------------------------- top bar
 
 static const char* const TAB_LABELS[5] = {"MODE", "LINK", "LOG", "GAMES", "SETTINGS"};
-static constexpr int TAB_X[6] = {0, 44, 88, 126, 180, 244};
+static constexpr int TAB_X[6] = {0, 40, 80, 114, 164, 244};
 
 bool Tracker::hasTopBar() const {
     switch (_screen) {

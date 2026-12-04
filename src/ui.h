@@ -277,6 +277,7 @@ private:
     bool _inGame = false;
     int _selected = 0;     // player shown on the details screen
     int _confirming = -1;  // menu button waiting for a second tap
+    int _settingsPage = 0;
     bool _confirmPartnerOff = false;
 
     int _picked = -1;      // winner of the first-player draw
