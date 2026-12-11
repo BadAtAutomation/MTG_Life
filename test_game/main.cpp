@@ -283,6 +283,65 @@ static void savedDataChecks() {
     CHECK(g.solo() && g.opponents == 1);
 }
 
+// Energy, experience, the monarch, the initiative and day/night.
+static void extraChecks() {
+    Game g;
+    g.start(Commander, 4);
+    g.changeEnergy(1, 5);
+    g.changeEnergy(1, -9);
+    CHECK(g.players[1].energy == 0);  // never below zero
+    g.changeEnergy(1, 500);
+    CHECK(g.players[1].energy == 99);
+    g.changeExperience(2, 3);
+    CHECK(g.players[2].experience == 3);
+    g.setMonarch(2);
+    g.setInitiative(3);
+    g.dayNight = 1;
+    // Counters and markers don't knock anyone out.
+    CHECK(out(1) == "" && out(2) == "");
+
+    // A new game and a reset clear them all.
+    Game was = g;
+    g.reset();
+    CHECK(g.players[1].energy == 0 && g.players[2].experience == 0);
+    CHECK(g.monarch == -1 && g.initiative == -1 && g.dayNight == 0);
+    g = was;
+    g.start(Standard, 3);
+    CHECK(g.monarch == -1 && g.dayNight == 0 && g.players[1].energy == 0);
+
+    // Loaded data is forced into range, and a holder who is not seated is dropped.
+    g.start(Commander, 3);
+    g.monarch = 5;
+    g.initiative = -7;
+    g.dayNight = 9;
+    g.players[0].energy = 400;
+    g.players[0].experience = -3;
+    g.sanitize();
+    CHECK(g.monarch == 2 && g.initiative == -1 && g.dayNight == 2);
+    CHECK(g.players[0].energy == 99 && g.players[0].experience == 0);
+
+    // The log says what happened.
+    journal::Journal log{};
+    log.clear();
+    Game after = g;
+    after.changeEnergy(1, 4);
+    after.setMonarch(1);
+    after.dayNight = 1;
+    log.observe(g, after, journal::FROM_BOARD);
+    char text[56];
+    bool energy = false, monarch = false, day = false;
+    for (int i = 0; i < log.size; i++) {
+        log.describe(log.get(i), after, text, sizeof(text));
+        if (strstr(text, "energy +4")) energy = true;
+        if (strstr(text, "is the monarch")) monarch = true;
+        if (strstr(text, "becomes day")) day = true;
+    }
+    CHECK(energy);
+    CHECK(monarch);
+    CHECK(day);
+    CHECK(log.size == 3);
+}
+
 // The messages linked boards exchange.
 static void protocolChecks() {
     ui::Shared sent{0xDEADBEEF, true, 513, 2, game::Game()};
@@ -292,6 +351,11 @@ static void protocolChecks() {
     sent.game.changeCommanderDamage(5, 3, 1, 17);
     sent.game.changePoison(4, 99);
     sent.game.changeCasts(3, 1, 49);
+    sent.game.changeEnergy(2, 42);
+    sent.game.changeExperience(1, 7);
+    sent.game.setMonarch(4);
+    sent.game.setInitiative(5);
+    sent.game.dayNight = 2;
 
     uint8_t data[wire::STATE_SIZE];
     CHECK(wire::encodeState(data, sent) == wire::STATE_SIZE);
@@ -301,6 +365,19 @@ static void protocolChecks() {
     CHECK(got.gameId == 0xDEADBEEF && got.inGame && got.pickCount == 513 && got.picked == 2);
     CHECK(got.game.players[0].life == -12);
     CHECK(memcmp(&got.game, &sent.game, sizeof(Game)) == 0);
+    CHECK(got.game.players[2].energy == 42 && got.game.players[1].experience == 7);
+    CHECK(got.game.monarch == 4 && got.game.initiative == 5 && got.game.dayNight == 2);
+    sent.game.setMonarch(-1);
+    sent.game.setInitiative(-1);
+    sent.game.dayNight = 0;
+    wire::encodeState(data, sent);
+    CHECK(wire::decodeState(data, sizeof(data), got));
+    CHECK(got.game.monarch == -1 && got.game.initiative == -1 && got.game.dayNight == 0);
+    sent.game.setMonarch(4);  // put it back for the checks below
+    sent.game.setInitiative(5);
+    sent.game.dayNight = 2;
+    wire::encodeState(data, sent);
+    CHECK(wire::decodeState(data, sizeof(data), got));
 
     // Short, foreign or wrong-version messages are refused.
     CHECK(!wire::decodeState(data, sizeof(data) - 1, got));
@@ -678,6 +755,7 @@ void setup() {
     otherModeChecks();
     soloChecks();
     savedDataChecks();
+    extraChecks();
     protocolChecks();
     settingsChecks();
     tapChecks();

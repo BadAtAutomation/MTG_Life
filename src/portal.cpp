@@ -587,7 +587,10 @@ bool Portal::command(const String& type, int player, int from, int slot, int val
                  {"partner", ui::Command::Partner}, {"reset", ui::Command::Reset},
                  {"new", ui::Command::NewGame},     {"pick", ui::Command::PickFirst},
                  {"next", ui::Command::NextTurn},   {"undo", ui::Command::PreviousTurn},
-                 {"turn", ui::Command::SetTurn},    {"end", ui::Command::EndGame}};
+                 {"turn", ui::Command::SetTurn},    {"end", ui::Command::EndGame},
+                 {"energy", ui::Command::Energy},   {"experience", ui::Command::Experience},
+                 {"monarch", ui::Command::Monarch}, {"initiative", ui::Command::Initiative},
+                 {"daynight", ui::Command::DayNight}, {"undolast", ui::Command::Undo}};
     for (const auto& entry : TYPES) {
         if (type == entry.name) {
             return _tracker.apply({entry.type, player, from, slot, value, gameId});
@@ -614,6 +617,8 @@ String Portal::stateJson() const {
     j += ",\"lethalPoison\":" + String(g.rules().lethalPoison);
     j += ",\"turn\":" + String(g.turn) + ",\"round\":" + String(g.round);
     j += ",\"finished\":" + String(flag(g.finished)) + ",\"winner\":" + String(g.winner);
+    j += ",\"monarch\":" + String(g.monarch) + ",\"initiative\":" + String(g.initiative);
+    j += ",\"dayNight\":" + String(g.dayNight);
     j += ",\"lastStanding\":" + String(g.lastStanding());
     j += ",\"joined\":" + String(flag(_tracker.isJoined()));
     j += ",\"battery\":{\"pct\":" + String(_tracker.batteryPercent()) +
@@ -629,6 +634,7 @@ String Portal::stateJson() const {
         j += "{\"name\":\"" + String(text) + "\"";
         j += ",\"deck\":\"" + String(p.deck) + "\",\"deckId\":" + String(p.deckId);
         j += ",\"life\":" + String(p.life) + ",\"poison\":" + String(p.poison);
+        j += ",\"energy\":" + String(p.energy) + ",\"experience\":" + String(p.experience);
         j += ",\"partner\":" + String(p.partner);
         j += ",\"secondUsed\":" + String(flag(g.secondCommanderUsed(i)));
         j += ",\"worst\":" + String(p.worstCommanderDamage());

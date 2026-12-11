@@ -114,8 +114,13 @@ void Tracker::tapEndGame(int x, int y) {
         return;
     }
     if (END_MENU.contains(x, y)) {
-        _confirming = -1;
-        _screen = Screen::Menu;
+        // Deleting throws the game away without recording it, so it takes a second tap.
+        if (_confirming != -2) {
+            _confirming = -2;
+            return;
+        }
+        _confirming = -99;
+        openSetup();
         return;
     }
     if (choice == -99) return;
@@ -149,7 +154,8 @@ void Tracker::drawEndGame() {
            _confirming == -1 ? "CONFIRM?" : (_game.solo() ? "I LOST" : "DRAW / NO WINNER"),
            _confirming == -1 ? 0xA02020u : GREY);
     button(_frame, END_CANCEL, "BACK TO GAME", GREY);
-    button(_frame, END_MENU, "MENU", GREY);
+    button(_frame, END_MENU, _confirming == -2 ? "CONFIRM?" : "DELETE GAME",
+           _confirming == -2 ? 0xA02020u : GREY);
 }
 
 static const Tracker::Rect RESULT_REMATCH{10, 150, 147, 40};
@@ -214,7 +220,7 @@ void Tracker::tapLog(int x, int y) {
     } else if (FOOT4[1].contains(x, y) && _page + 1 < pages) {
         _page++;
     } else if (FOOT4[2].contains(x, y)) {
-        submit({Command::PreviousTurn, 0, 0, 0, 0, 0});
+        submit({Command::Undo, 0, 0, 0, 0, 0});
         _screen = Screen::Log;  // stay here to show what happened
         _page = 0;
     } else if (FOOT4[3].contains(x, y)) {
@@ -260,7 +266,7 @@ void Tracker::drawLog() {
     for (int i = 0; i < 4; i++) button(_frame, FOOT4[i], labels[i], GREY);
     _frame.setFont(&fonts::Font2);
     _frame.setTextColor(0x909090u);
-    _frame.drawString("UNDO takes back one turn", SCREEN_W / 2, 193);
+    _frame.drawString("UNDO takes back the last change", SCREEN_W / 2, 193);
 }
 
 // ---------------------------------------------------------------- past games

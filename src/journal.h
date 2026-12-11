@@ -19,6 +19,8 @@ constexpr int NAME_SIZE = 12;
 enum Type : uint8_t {
     Started, Life, Poison, Tax, Damage, PartnerOn, PartnerOff,
     Turn, TurnUndone, FirstPlayer, Out, BackIn, Ended, Deck,
+    Energy, Experience, Monarch, Initiative, DayNight,
+    TimerPaused, TimerResumed,
 };
 
 // Who made a change. Other values are the ID of a linked board.
@@ -59,7 +61,8 @@ struct Journal {
     // changed by the same device, within a few seconds.
     bool mergeable(const Entry& e) const {
         const Entry& last = entries[(next + CAPACITY - 1) % CAPACITY];
-        const bool counter = e.type == Life || e.type == Poison || e.type == Tax || e.type == Damage;
+        const bool counter = e.type == Life || e.type == Poison || e.type == Tax || e.type == Damage ||
+                             e.type == Energy || e.type == Experience;
         return counter && last.type == e.type && last.player == e.player && last.from == e.from &&
                last.slot == e.slot && last.source == e.source && last.round == e.round &&
                e.at - last.at <= MERGE_SECONDS;
@@ -110,6 +113,10 @@ struct Journal {
             if (a.poison != b.poison) {
                 add(now, Poison, i, source, b.poison - a.poison, b.poison);
             }
+            if (a.energy != b.energy) add(now, Energy, i, source, b.energy - a.energy, b.energy);
+            if (a.experience != b.experience) {
+                add(now, Experience, i, source, b.experience - a.experience, b.experience);
+            }
             for (int slot = 0; slot < game::MAX_COMMANDERS; slot++) {
                 if (a.casts[slot] != b.casts[slot]) {
                     add(now, Tax, i, source, 2 * (b.casts[slot] - a.casts[slot]), b.tax(slot), -1,
@@ -118,6 +125,9 @@ struct Journal {
             }
             if (a.deckId != b.deckId) add(now, Deck, i, source, 0, b.deckId);
         }
+        if (was.monarch != now.monarch) add(now, Monarch, now.monarch, source);
+        if (was.initiative != now.initiative) add(now, Initiative, now.initiative, source);
+        if (was.dayNight != now.dayNight) add(now, DayNight, -1, source, 0, now.dayNight);
         if (now.turnsPassed < was.turnsPassed) {
             add(now, TurnUndone, now.turn, source);
         } else if (now.turn != was.turn && now.turnsPassed == 0) {
@@ -166,6 +176,28 @@ struct Journal {
             case Damage:
                 g.damageLabel({e.from, e.slot}, true, other, sizeof(other));
                 snprintf(out, space, "%s %s damage %+d (%d)", who, other, e.delta, e.value);
+                break;
+            case Energy: snprintf(out, space, "%s energy %+d (%d)", who, e.delta, e.value); break;
+            case Experience:
+                snprintf(out, space, "%s experience %+d (%d)", who, e.delta, e.value);
+                break;
+            case Monarch:
+                if (e.player < 0) snprintf(out, space, "Nobody is the monarch");
+                else snprintf(out, space, "%s is the monarch", who);
+                break;
+            case Initiative:
+                if (e.player < 0) snprintf(out, space, "Nobody has the initiative");
+                else snprintf(out, space, "%s has the initiative", who);
+                break;
+            case DayNight:
+                snprintf(out, space, e.value == 1 ? "It becomes day" : e.value == 2 ? "It becomes night"
+                                                                                  : "Day/night cleared");
+                break;
+            case TimerPaused:
+                snprintf(out, space, "Turn timer paused at %d:%02d", e.value / 60, e.value % 60);
+                break;
+            case TimerResumed:
+                snprintf(out, space, "Turn timer resumed, paused %d:%02d", e.delta / 60, e.delta % 60);
                 break;
             case PartnerOn: snprintf(out, space, "%s partner on", who); break;
             case PartnerOff: snprintf(out, space, "%s partner off", who); break;

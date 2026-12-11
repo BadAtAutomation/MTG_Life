@@ -85,6 +85,8 @@ inline int usualLife(int format, int seats, int opponents) {
 struct Player {
     int life = 40;
     int poison = 0;
+    int energy = 0;
+    int experience = 0;
     int partner = 0;                 // 1 if this player has two commanders
     int casts[MAX_COMMANDERS] = {};  // times each was cast from the command zone
     // Indexed by the attacking player, then by which of their commanders.
@@ -124,6 +126,9 @@ struct Game {
     int finished = 0;  // 1 once the result has been recorded
     int winner = -1;   // seat, or -1 for a draw (in solo: -1 means lost)
     int startLife = 0;  // chosen when the game began; 0 = the usual for this format
+    int monarch = -1;     // seat holding the monarchy, or -1
+    int initiative = -1;  // seat holding the initiative, or -1
+    int dayNight = 0;     // 0 = neither yet, 1 = day, 2 = night
     Player players[MAX_PLAYERS];
 
     const Rules& rules() const { return rulesFor(format); }
@@ -147,6 +152,8 @@ struct Game {
         turn = firstTurn = -1;
         round = turnsPassed = finished = 0;
         winner = -1;
+        monarch = initiative = -1;
+        dayNight = 0;
         if (seats == 1) setTurn(0);  // alone, it is always your turn
         return true;
     }
@@ -315,6 +322,18 @@ struct Game {
         players[who].poison = clampInt(players[who].poison + delta, 0, 99);
     }
 
+    void changeEnergy(int who, int delta) {
+        players[who].energy = clampInt(players[who].energy + delta, 0, 99);
+    }
+
+    void changeExperience(int who, int delta) {
+        players[who].experience = clampInt(players[who].experience + delta, 0, 99);
+    }
+
+    // `who` takes the monarchy or the initiative from whoever had it; -1 leaves nobody with it.
+    void setMonarch(int who) { monarch = who; }
+    void setInitiative(int who) { initiative = who; }
+
     void changeCasts(int who, int slot, int delta) {
         players[who].casts[slot] = clampInt(players[who].casts[slot] + delta, 0, 49);
     }
@@ -356,6 +375,8 @@ struct Game {
         for (Player& p : players) {
             p.life = clampInt(p.life, -999, 999);
             p.poison = clampInt(p.poison, 0, 99);
+            p.energy = clampInt(p.energy, 0, 99);
+            p.experience = clampInt(p.experience, 0, 99);
             p.partner = p.partner && rules().partner ? 1 : 0;
             for (int& c : p.casts) c = clampInt(c, 0, 49);
             for (auto& attacker : p.commanderDamage) {
@@ -376,6 +397,9 @@ struct Game {
         finished = finished ? 1 : 0;
         winner = clampInt(winner, -1, count - 1);
         startLife = clampInt(startLife, 0, MAX_START_LIFE);
+        monarch = clampInt(monarch, -1, count - 1);
+        initiative = clampInt(initiative, -1, count - 1);
+        dayNight = clampInt(dayNight, 0, 2);
     }
 
     // Picks among players still in the game. `random` is any random number.

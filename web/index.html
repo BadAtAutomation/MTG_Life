@@ -124,7 +124,8 @@
     <div id="gameButtons" class="center">
       <button id="pickBtn">Who goes first?</button>
       <button id="endBtn">End game: record the winner</button>
-      <button id="undoBtn">Undo last turn</button>
+      <button id="undoBtn">Undo last change</button>
+      <button id="dayBtn">Day / night: not set</button>
       <button id="resetBtn" data-label="Reset game">Reset game</button>
     </div>
     <div>New game</div>
@@ -384,6 +385,11 @@ function summaryText(p) {
   if (state.showDamage) parts.push('CMD ' + p.worst);
   parts.push('PSN ' + p.poison);
   if (p.taxes.length) parts.push('TAX ' + p.taxes.map(t => t.value).join('/'));
+  if (p.energy) parts.push('E ' + p.energy);
+  if (p.experience) parts.push('X ' + p.experience);
+  const i = state.players.indexOf(p);
+  if (state.monarch === i) parts.push('♕ MONARCH');
+  if (state.initiative === i) parts.push('INITIATIVE');
   return parts.join('  ');
 }
 
@@ -466,6 +472,12 @@ function renderDetails() {
   }
   addTile('POISON', p.poison, { lethal: p.poison >= state.lethalPoison,
     step: v => send('poison', { p: me, v }) });
+  addTile('ENERGY', p.energy, { step: v => send('energy', { p: me, v }) });
+  addTile('EXPERIENCE', p.experience, { step: v => send('experience', { p: me, v }) });
+  addTile('MONARCH (tap)', state.monarch === me ? 'Yes' : 'No',
+    { toggle: () => send('monarch', { p: me, v: state.monarch === me ? 0 : 1 }) });
+  addTile('INITIATIVE (tap)', state.initiative === me ? 'Yes' : 'No',
+    { toggle: () => send('initiative', { p: me, v: state.initiative === me ? 0 : 1 }) });
   if (state.canPartner) {
     addTile(confirmPartner ? 'ERASE COMMANDER B?' : 'PARTNER (tap)',
       confirmPartner ? 'Yes' : (p.partner ? 'On' : 'Off'),
@@ -495,6 +507,7 @@ function render() {
   renderStatus();
   $('gameButtons').style.display = state.inGame ? '' : 'none';
   $('pickBtn').style.display = state.solo ? 'none' : '';
+  $('dayBtn').textContent = 'Day / night: ' + ['not set', 'day', 'night'][state.dayNight || 0];
   $('rotateBtn').textContent = 'Top row faces the far side: ' + (rotateTop ? 'On' : 'Off');
 }
 
@@ -564,6 +577,7 @@ buildStartButtons();
 $('menuBtn').addEventListener('click', () => $('menu').classList.add('show'));
 $('closeBtn').addEventListener('click', closeMenu);
 $('pickBtn').addEventListener('click', () => { send('pick'); closeMenu(); });
+$('dayBtn').addEventListener('click', () => send('daynight', { v: ((state.dayNight || 0) + 1) % 3 }));
 $('resetBtn').addEventListener('click', () => confirmTap($('resetBtn'), () => send('reset')));
 $('rotateBtn').addEventListener('click', () => {
   rotateTop = !rotateTop;
@@ -595,7 +609,7 @@ function renderStatus() {
     $('banner').textContent = state.players[state.lastStanding].name + ' is the last one standing. Tap to end the game';
   }
   $('endBtn').style.display = state.finished ? 'none' : '';
-  $('undoBtn').style.display = state.finished || !state.round ? 'none' : '';
+  $('undoBtn').style.display = state.finished ? 'none' : '';
   $('resetBtn').dataset.label = state.finished ? 'Rematch' : 'Reset game';
   if (armed !== $('resetBtn')) $('resetBtn').textContent = $('resetBtn').dataset.label;
 }
@@ -1010,7 +1024,7 @@ async function showDeck(id) {
 const PAGES = { log: showLog, games: showGames, decks: () => showDecks() };
 document.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => PAGES[b.dataset.page]()));
 $('endBtn').addEventListener('click', () => { closeMenu(); openEnd(); });
-$('undoBtn').addEventListener('click', () => { send('undo'); closeMenu(); });
+$('undoBtn').addEventListener('click', () => { send('undolast'); closeMenu(); });
 $('banner').addEventListener('click', () => {
   if (state.finished) $('menu').classList.add('show');
   else openEnd();

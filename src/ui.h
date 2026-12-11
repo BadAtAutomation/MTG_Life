@@ -109,12 +109,14 @@ public:
     void showUpdateProgress(int percent);
     // Advances animations. Returns true if the screen needs redrawing.
     bool tick(uint32_t nowMs);
+    // The turn timer. 0: nothing to do; 1: redraw; 2: redraw and light the screen (time is up).
+    int clockTick(uint32_t nowMs);
     void draw();
 
 private:
     enum class Screen {
         Setup, Board, Details, Menu, Picking, Phones, Link, Settings, PoweringOff,
-        EndGame, Result, Log, Games, DeckPick, Wifi, WifiKeys, Tokens, Update
+        EndGame, Result, Log, Games, DeckPick, Wifi, WifiKeys, Tokens, Update, Dice
     };
     struct Seat {
         Rect area;
@@ -123,11 +125,11 @@ private:
 
     // One box on the player details screen.
     struct Tile {
-        enum Kind { Damage, Poison, Partner, Tax } kind;
+        enum Kind { Damage, Poison, Energy, Experience, Monarch, Initiative, Partner, Tax } kind;
         int from;  // attacking player, for Damage
         int slot;  // which commander, for Damage and Tax
     };
-    static constexpr int MAX_TILES = game::MAX_DAMAGE_SOURCES + 4;
+    static constexpr int MAX_TILES = game::MAX_DAMAGE_SOURCES + 8;
     struct Grid {
         Tile tiles[MAX_TILES];
         int count, columns, tileW, tileH;
@@ -263,6 +265,14 @@ private:
     void tapWifiKeys(int x, int y);
     void drawWifi();
     void drawWifiKeys();
+    void openDice();
+    void tapDice(int x, int y);
+    void drawDice();
+    void drawBadges(LGFX_Sprite& panel, int player, int w, bool flipped, int areaX);
+    bool turnOverTime() const;
+    uint32_t turnSeconds() const;
+    void rememberForUndo(const game::Game& was, const Command& c);
+    bool undoLast();
     void openKeyboard(const String& title, bool isName);
     void finishKeyboard();
     void button(LovyanGFX& g, const Rect& r, const char* label, uint32_t color);
@@ -279,6 +289,36 @@ private:
     int _confirming = -1;  // menu button waiting for a second tap
     int _settingsPage = 0;
     bool _confirmPartnerOff = false;
+
+    // Turn timer: when the current turn began, and what turn that was.
+    uint32_t _turnStartMs = 0;
+    int _timerTurn = -2, _timerPassed = -1;
+    uint32_t _timerGame = 0;
+    uint32_t _timerShownSec = 0;
+    bool _timerWasOver = false;
+    bool _timerPaused = false;
+    uint32_t _timerPausedAtMs = 0;
+    uint32_t timerNow() const;
+    bool timerShown() const;
+    void toggleTimerPause();
+    Rect timerPill(char* text, size_t size);
+
+    // The host keeps the game as it was before recent changes, for Undo. A run of taps on the
+    // same counter counts as one change.
+    static constexpr int UNDO_DEPTH = 12;
+    game::Game _undo[UNDO_DEPTH];
+    int _undoCount = 0;
+    Command _undoKey{};
+    uint32_t _undoAtMs = 0;
+    // The running change to each player's life from recent taps, shown ghosted.
+    int _lifeDelta[game::MAX_PLAYERS] = {};
+    uint32_t _lifeAt[game::MAX_PLAYERS] = {};
+    void noteLifeChange(const game::Game& was);
+
+    // Dice screen: what was rolled last.
+    char _diceText[28] = "";
+    char _diceNote[20] = "";
+    int _diceRolls = 0;
 
     int _picked = -1;      // winner of the first-player draw
     int _highlight = -1;

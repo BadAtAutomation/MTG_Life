@@ -10,6 +10,7 @@ namespace {
 
 constexpr int STRIP_H = 34;  // black bar along each player's near edge
 constexpr int SWIPE_PX = 28;  // upward travel that opens player details
+constexpr uint32_t LIFE_GHOST_MS = 2500;  // how long the ghosted change stays up
 constexpr int BAR_H = 26;   // the menu along the top of some screens
 constexpr int MENU_R = 19;   // menu button in the middle of the board
 constexpr int HOLD_STEP = 10;
@@ -95,6 +96,7 @@ void Tracker::tap(int x, int y) {
             break;
         case Screen::Tokens: tapTokens(x, y); break;
         case Screen::Update: tapUpdate(x, y); break;
+        case Screen::Dice: tapDice(x, y); break;
         case Screen::Wifi: tapWifi(x, y); break;
         case Screen::WifiKeys: tapWifiKeys(x, y); break;
         case Screen::Link: tapLink(x, y); break;
@@ -172,6 +174,7 @@ bool Tracker::submit(Command c) {
 // Makes a change and writes down what it did.
 bool Tracker::execute(const Command& c, uint16_t source) {
     if (c.type == Command::NewGame) {
+        _undoCount = 0;
         if (!game::validSetup(c.slot, c.value, c.from) || c.player < 0) return false;
         // The starting life travels in steps of 5; 0 means the usual.
         if (c.player * 5 > game::MAX_START_LIFE) return false;
@@ -184,6 +187,8 @@ bool Tracker::execute(const Command& c, uint16_t source) {
     if (c.type == Command::Reset) {
         // A reset keeps decks but starts a fresh game and log.
         _game.reset();
+        memset(_lifeAt, 0, sizeof(_lifeAt));
+        _undoCount = 0;
         _gameId = esp_random();
         _picked = -1;
         startLog();
@@ -195,12 +200,50 @@ bool Tracker::execute(const Command& c, uint16_t source) {
     }
     if (_game.finished) return false;  // the result is already recorded
     const game::Game was = _game;
-    if (!change(c)) return false;
+    if (c.type == Command::Undo) {
+        if (!undoLast()) return false;
+    } else {
+        if (!change(c)) return false;
+        rememberForUndo(was, c);
+    }
     _log.observe(was, _game, source);
+    noteLifeChange(was);
     if (_game.finished) {
         if (_archive) _archive->record(_game, _log);
         if (_screen != Screen::Phones && _screen != Screen::Link) _screen = Screen::Result;
     }
+    return true;
+}
+
+// Keeps the game as it was before `c`, unless `c` carries straight on from the last change.
+void Tracker::rememberForUndo(const game::Game& was, const Command& c) {
+    if (c.type == Command::PickFirst || c.type == Command::EndGame) return;
+    const uint32_t now = millis();
+    const bool same = _undoCount && c.type == _undoKey.type && c.player == _undoKey.player &&
+                      c.from == _undoKey.from && c.slot == _undoKey.slot &&
+                      now - _undoAtMs < 3000;
+    _undoAtMs = now;
+    _undoKey = c;
+    if (same) return;
+    if (_undoCount == UNDO_DEPTH) {
+        for (int i = 1; i < UNDO_DEPTH; i++) _undo[i - 1] = _undo[i];
+        _undoCount--;
+    }
+    _undo[_undoCount++] = was;
+}
+
+// Goes back to how the game was before the latest change. With nothing kept (for example
+// after a restart) it can still take back a passed turn.
+bool Tracker::undoLast() {
+    _undoKey = Command{};
+    if (!_undoCount) return _game.previousTurn();
+    game::Game back = _undo[--_undoCount];
+    // Decks are chosen outside the game's own changes, so undoing never touches them.
+    for (int i = 0; i < game::MAX_PLAYERS; i++) {
+        back.players[i].deckId = _game.players[i].deckId;
+        memcpy(back.players[i].deck, _game.players[i].deck, game::DECK_LABEL_SIZE);
+    }
+    _game = back;
     return true;
 }
 
@@ -227,6 +270,34 @@ bool Tracker::change(const Command& c) {
         case Command::Poison:
             if (!playerOk) return false;
             _game.changePoison(c.player, step);
+            return true;
+        case Command::Energy:
+            if (!playerOk) return false;
+            _game.changeEnergy(c.player, step);
+            return true;
+        case Command::Experience:
+            if (!playerOk) return false;
+            _game.changeExperience(c.player, step);
+            return true;
+        case Command::Monarch:
+        case Command::Initiative: {
+            if (!playerOk) return false;
+            const bool monarch = c.type == Command::Monarch;
+            const int holder = monarch ? _game.monarch : _game.initiative;
+            if (c.value != 0) {
+                if (monarch) _game.setMonarch(c.player);
+                else _game.setInitiative(c.player);
+            } else if (holder == c.player) {  // only the holder can give it up
+                if (monarch) _game.setMonarch(-1);
+                else _game.setInitiative(-1);
+            } else {
+                return false;
+            }
+            return true;
+        }
+        case Command::DayNight:
+            if (c.value < 0 || c.value > 2) return false;
+            _game.dayNight = c.value;
             return true;
         case Command::Cast:
             if (!playerOk || c.slot < 0 || c.slot >= _game.taxCount(c.player)) return false;
@@ -264,9 +335,12 @@ bool Tracker::adopt(const Shared& s) {
                       memcmp(&s.game, &_game, sizeof(_game)) == 0;
     if (same) return false;
 
+    const game::Game before = _game;
     _gameId = s.gameId;
     _inGame = s.inGame;
     _game = s.game;
+    if (isNewGame) memset(_lifeAt, 0, sizeof(_lifeAt));
+    else noteLifeChange(before);
     _pickCount = s.pickCount;
     if (isNewGame) {
         _picked = -1;
@@ -297,7 +371,109 @@ bool Tracker::adopt(const Shared& s) {
     return true;
 }
 
+// Seconds into the current turn.
+// The clock the turn timer reads: frozen while the timer is paused.
+uint32_t Tracker::timerNow() const { return _timerPaused ? _timerPausedAtMs : millis(); }
+
+uint32_t Tracker::turnSeconds() const { return (timerNow() - _turnStartMs) / 1000; }
+
+// The game clock keeps running; only the turn timer stops. The host logs both ends.
+void Tracker::toggleTimerPause() {
+    if (_timerPaused) {
+        const uint32_t paused = (millis() - _timerPausedAtMs) / 1000;
+        _turnStartMs += millis() - _timerPausedAtMs;
+        _timerPaused = false;
+        if (!joined()) {
+            _log.add(_game, journal::TimerResumed, -1, journal::FROM_BOARD,
+                     paused > 32000 ? 32000 : static_cast<int>(paused));
+        }
+    } else {
+        _timerPausedAtMs = millis();
+        _timerPaused = true;
+        if (!joined()) {
+            const uint32_t at = turnSeconds();
+            _log.add(_game, journal::TimerPaused, -1, journal::FROM_BOARD, 0,
+                     at > 32000 ? 32000 : static_cast<int>(at));
+        }
+    }
+}
+
+bool Tracker::timerShown() const {
+    return _config.turnLimitMs() && _inGame && _game.turn >= 0 && !_game.finished;
+}
+
+// The turn timer in the middle line, at the right end. Tapping it pauses it.
+Tracker::Rect Tracker::timerPill(char* text, size_t size) {
+    const uint32_t sec = turnSeconds();
+    snprintf(text, size, "%s%u:%02u", _timerPaused ? "II " : "", static_cast<unsigned>(sec / 60),
+             static_cast<unsigned>(sec % 60));
+    _frame.setFont(&fonts::FreeSansBold12pt7b);
+    const int w = _frame.textWidth(text) + 16, h = 30;
+    // Solo, the menu button is in the top right corner: stay left of it.
+    const int right = fullScreen() ? menuButton().x - 6 : SCREEN_W - 3;
+    return {right - w, fullScreen() ? 4 : SCREEN_H / 2 - h / 2, w, h};
+}
+
+bool Tracker::turnOverTime() const {
+    const uint32_t limit = _config.turnLimitMs();
+    return limit && _inGame && _game.turn >= 0 && !_game.finished && _game.turn == _timerTurn &&
+           timerNow() - _turnStartMs >= limit;
+}
+
+int Tracker::clockTick(uint32_t nowMs) {
+    // A new turn (or a new game) starts the clock again.
+    if (_game.turn != _timerTurn || _game.turnsPassed != _timerPassed || _gameId != _timerGame) {
+        const bool sameGame = _gameId == _timerGame;
+        _timerTurn = _game.turn;
+        _timerPassed = _game.turnsPassed;
+        _timerGame = _gameId;
+        _turnStartMs = nowMs;
+        _timerWasOver = false;
+        // A new turn ends a pause; the log records it like any resume.
+        if (_timerPaused && !joined() && sameGame) {
+            const uint32_t paused = (nowMs - _timerPausedAtMs) / 1000;
+            _log.add(_game, journal::TimerResumed, -1, journal::FROM_BOARD,
+                     paused > 32000 ? 32000 : static_cast<int>(paused));
+        }
+        _timerPaused = false;
+    }
+    if (_timerPaused) return 0;
+    if (!_config.turnLimitMs() || !_inGame || _game.turn < 0 || _game.finished ||
+        _screen != Screen::Board) {
+        return 0;
+    }
+    const uint32_t sec = (nowMs - _turnStartMs) / 1000;
+    if (sec == _timerShownSec) return 0;
+    _timerShownSec = sec;
+    const bool over = turnOverTime();
+    const bool justOver = over && !_timerWasOver;
+    _timerWasOver = over;
+    return justOver ? 2 : 1;
+}
+
+// Adds up how much each player's life moved, so a run of taps shows one total.
+void Tracker::noteLifeChange(const game::Game& was) {
+    if (was.count != _game.count) return;
+    for (int i = 0; i < _game.count; i++) {
+        const int d = _game.players[i].life - was.players[i].life;
+        if (!d) continue;
+        const uint32_t now = millis();
+        if (!_lifeAt[i] || now - _lifeAt[i] > LIFE_GHOST_MS) _lifeDelta[i] = 0;
+        _lifeDelta[i] += d;
+        _lifeAt[i] = _lifeDelta[i] ? now : 0;
+    }
+}
+
 bool Tracker::tick(uint32_t nowMs) {
+    bool faded = false;
+    for (int i = 0; i < game::MAX_PLAYERS; i++) {
+        if (_lifeAt[i] && nowMs - _lifeAt[i] > LIFE_GHOST_MS) {
+            _lifeAt[i] = 0;
+            _lifeDelta[i] = 0;
+            faded = true;
+        }
+    }
+    if (faded && _screen == Screen::Board) return true;
     if (_net && _screen == Screen::Wifi && _net->revision() != _netSeen) {
         _netSeen = _net->revision();
         return true;
@@ -460,6 +636,14 @@ void Tracker::tapBoard(int x, int y) {
         submit({Command::PickFirst, 0, 0, 0, 0, 0});
         return;
     }
+    if (timerShown()) {
+        char text[16];
+        const Rect r = timerPill(text, sizeof(text));
+        if (Rect{r.x - 8, r.y - 8, r.w + 11, r.h + 16}.contains(x, y)) {
+            toggleTimerPause();
+            return;
+        }
+    }
     if (onMenuButton(x, y)) {
         _confirming = -1;
         if (awaitingResult()) openEndGame();
@@ -498,11 +682,15 @@ Tracker::Grid Tracker::detailGrid() const {
         g.tiles[g.count++] = {Tile::Damage, sources[i].from, sources[i].slot};
     }
     g.tiles[g.count++] = {Tile::Poison, 0, 0};
+    g.tiles[g.count++] = {Tile::Energy, 0, 0};
+    g.tiles[g.count++] = {Tile::Experience, 0, 0};
+    g.tiles[g.count++] = {Tile::Monarch, 0, 0};
+    g.tiles[g.count++] = {Tile::Initiative, 0, 0};
     if (_game.rules().partner) g.tiles[g.count++] = {Tile::Partner, 0, 0};
     for (int slot = 0; slot < _game.taxCount(_selected); slot++) {
         g.tiles[g.count++] = {Tile::Tax, 0, slot};
     }
-    g.columns = g.count <= 12 ? 4 : 5;
+    g.columns = g.count <= 12 ? 4 : (g.count <= 15 ? 5 : 6);
     g.tileW = SCREEN_W / g.columns;
     g.tileH = (SCREEN_H - HEADER_H) / (g.count <= 8 ? 2 : 3);
     return g;
@@ -537,6 +725,14 @@ void Tracker::tapDetails(int x, int y) {
             submit({Command::Damage, _selected, t.from, t.slot, delta, 0});
             break;
         case Tile::Poison: submit({Command::Poison, _selected, 0, 0, delta, 0}); break;
+        case Tile::Energy: submit({Command::Energy, _selected, 0, 0, delta, 0}); break;
+        case Tile::Experience: submit({Command::Experience, _selected, 0, 0, delta, 0}); break;
+        case Tile::Monarch:
+            submit({Command::Monarch, _selected, 0, 0, _game.monarch == _selected ? 0 : 1, 0});
+            break;
+        case Tile::Initiative:
+            submit({Command::Initiative, _selected, 0, 0, _game.initiative == _selected ? 0 : 1, 0});
+            break;
         case Tile::Tax: submit({Command::Cast, _selected, 0, t.slot, delta, 0}); break;
         case Tile::Partner: {
             const bool on = _game.players[_selected].partner;
@@ -551,47 +747,28 @@ void Tracker::tapDetails(int x, int y) {
     }
 }
 
-enum MenuItem {
-    MENU_BACK,
-    MENU_END,
-    MENU_TOKENS,
-    MENU_LINK,
-    MENU_SETTINGS,
-    MENU_POWER,
-    MENU_RESET,
-    MENU_NEW,
-    MENU_ITEMS
-};
-static const char* const MENU_LABELS[MENU_ITEMS] = {
-    "BACK TO GAME", "END GAME",  "TOKENS",    "LINK BOARDS",
-    "SETTINGS",     "POWER OFF", "RESET GAME", "NEW GAME"};
+enum MenuItem { MENU_BACK, MENU_END, MENU_DICE, MENU_DAYNIGHT, MENU_TOKENS, MENU_ITEMS };
+static const char* const MENU_LABELS[MENU_ITEMS] = {"BACK TO GAME", "END GAME", "DICE",
+                                                    "DAY/NIGHT", "TOKENS"};
 
 Tracker::Rect Tracker::menuItem(int item) const {
-    return {10 + item % 2 * 153, 4 + item / 2 * 47, 147, 41};
+    return {10 + item % 2 * 153, BAR_H + 4 + item / 2 * 39, 147, 34};
 }
 
 void Tracker::tapMenu(int x, int y) {
     for (int i = 0; i < MENU_ITEMS; i++) {
         if (!menuItem(i).contains(x, y)) continue;
-        // Anything that ends the game or turns the board off needs a second tap.
-        const bool risky = i == MENU_POWER || i == MENU_RESET || i == MENU_NEW;
-        if (risky && _confirming != i) {
-            _confirming = i;
-            return;
-        }
+        if (i == MENU_END && _game.finished) continue;
+        if (i == MENU_TOKENS && !_tokens) continue;
         _confirming = -1;
         switch (i) {
             case MENU_BACK: _screen = Screen::Board; break;
             case MENU_END: openEndGame(); break;
-            case MENU_TOKENS: openTokens(); break;
-            case MENU_LINK: _screen = Screen::Link; break;
-            case MENU_SETTINGS: _screen = Screen::Settings; break;
-            case MENU_POWER: requestPowerOff(); break;
-            case MENU_RESET:
-                _screen = Screen::Board;
-                submit({Command::Reset, 0, 0, 0, 0, 0});
+            case MENU_DICE: openDice(); break;
+            case MENU_DAYNIGHT:
+                submit({Command::DayNight, 0, 0, 0, (_game.dayNight + 1) % 3, 0});
                 break;
-            case MENU_NEW: openSetup(); break;
+            case MENU_TOKENS: openTokens(); break;
         }
         return;
     }
@@ -868,6 +1045,7 @@ void Tracker::draw() {
         case Screen::Phones: drawPhones(); break;
         case Screen::Tokens: drawTokens(); break;
         case Screen::Update: drawUpdate(); break;
+        case Screen::Dice: drawDice(); break;
         case Screen::Wifi: drawWifi(); break;
         case Screen::WifiKeys: drawWifiKeys(); break;
         case Screen::Link: drawLink(); break;
@@ -905,6 +1083,7 @@ static constexpr int TAB_X[6] = {0, 46, 88, 124, 174, 244};
 
 bool Tracker::hasTopBar() const {
     switch (_screen) {
+        case Screen::Menu:
         case Screen::Link:
         case Screen::Log:
         case Screen::Games:
@@ -1081,9 +1260,67 @@ void Tracker::drawCenter() {
         _frame.setTextColor(WHITE);
         _frame.drawString("PICK FIRST", r.x + r.w / 2, r.y + r.h / 2);
     }
+    // The turn timer (tap to pause) at the right end of the middle line, with day or
+    // night just left of it.
+    int endX = fullScreen() ? menuButton().x - 6 : SCREEN_W - 3;
+    // Before the first player is picked, the PICK FIRST button takes the right of the
+    // menu button: put the tag on the left instead.
+    if (pickVisible() && !fullScreen()) endX = menuButton().x - 6;
+    if (timerShown()) {
+        char text[16];
+        const Rect r = timerPill(text, sizeof(text));
+        _frame.fillRoundRect(r.x, r.y, r.w, r.h, 7,
+                             turnOverTime() ? 0xA02020u : _timerPaused ? 0x8A6D00u : BLACK);
+        _frame.setTextColor(WHITE);
+        _frame.setTextDatum(lgfx::middle_center);
+        _frame.drawString(text, r.x + r.w / 2, r.y + r.h / 2 + 1);
+        endX = r.x - 4;
+    }
+    if (_game.dayNight) {
+        const char* label = _game.dayNight == 1 ? "DAY" : "NIGHT";
+        _frame.setFont(&fonts::Font2);
+        const int w = _frame.textWidth(label) + 10;
+        const int y = fullScreen() ? 4 : SCREEN_H / 2 - 8;
+        _frame.fillRoundRect(endX - w, y, w, 17, 5, BLACK);
+        _frame.setTextColor(WHITE);
+        _frame.setTextDatum(lgfx::middle_left);
+        _frame.drawString(label, endX - w + 5, y + 9);
+        _frame.setTextDatum(lgfx::middle_center);
+    }
     // The left end of the middle line is clear of every panel's contents.
     if (fullScreen()) drawBattery(_frame, 4, 4);
     else drawBattery(_frame, 2, SCREEN_H / 2 - 8);
+}
+
+// Tags for the monarch and the player holding the initiative, in the corner of the
+// player's panel nearest the middle of the board (clear of the timer and battery).
+void Tracker::drawBadges(LGFX_Sprite& panel, int player, int w, bool flipped, int areaX) {
+    const int bw = 22, h = 18, gap = 3;
+    int count = (_game.monarch == player) + (_game.initiative == player);
+    if (!count) return;
+    const int span = count * bw + (count - 1) * gap;
+    const int centre = areaX + w / 2;
+    int sx;  // left edge, as seen on the screen
+    if (w > 200) sx = 36;                       // a full-width panel: past the battery
+    else if (centre < SCREEN_W / 2 - 20) {      // right edge faces the middle
+        const int edge = areaX + w - SCREEN_W / 2;
+        sx = w - span - (edge > -30 ? 24 : 6);  // keep clear of the menu button
+    } else {                                    // left edge faces the middle
+        sx = areaX - SCREEN_W / 2 > -30 && areaX - SCREEN_W / 2 < 30 ? 24 : 6;
+    }
+    const auto badge = [&](char letter, uint32_t color) {
+        const char text[2] = {letter, 0};
+        const int x = flipped ? w - sx - bw : sx;
+        panel.fillRoundRect(x, 4, bw, h, 5, color);
+        panel.drawRoundRect(x, 4, bw, h, 5, BLACK);
+        panel.setFont(&fonts::FreeSansBold9pt7b);
+        panel.setTextColor(BLACK);
+        panel.setTextDatum(lgfx::middle_center);
+        panel.drawString(text, x + bw / 2, 4 + h / 2 - 1);
+        sx += bw + gap;
+    };
+    if (_game.monarch == player) badge('M', YELLOW);
+    if (_game.initiative == player) badge('I', 0x80D0FFu);
 }
 
 // Each panel is drawn upright in its own canvas, rotated for top-row players.
@@ -1115,7 +1352,9 @@ void Tracker::drawPanel(int player) {
     panel.drawRect(1, 1, w - 2, h - 2, lit ? YELLOW : BLACK);
     if (lit) panel.drawRect(2, 2, w - 4, h - 4, YELLOW);
     if (active || champion) {
-        for (int t = 0; t < 4; t++) panel.drawRect(t, t, w - 2 * t, h - 2 * t, YELLOW);
+        // Out of time on a turn: the border blinks red.
+        const bool late = active && turnOverTime() && (turnSeconds() & 1);
+        for (int t = 0; t < 4; t++) panel.drawRect(t, t, w - 2 * t, h - 2 * t, late ? RED : YELLOW);
     }
     panel.setTextDatum(lgfx::middle_center);
 
@@ -1142,11 +1381,23 @@ void Tracker::drawPanel(int player) {
         panel.setTextSize(scale);
         panel.drawString(String(p.life), w / 2, middle);
         panel.setTextSize(1);
+        if (_lifeAt[player] && _lifeDelta[player]) {
+            // Ghosted: the panel colour with a good measure of white mixed in.
+            const uint32_t r = ((bg >> 16 & 255) + 2 * 255) / 3, g = ((bg >> 8 & 255) + 2 * 255) / 3,
+                           b = ((bg & 255) + 2 * 255) / 3;
+            char delta[8];
+            snprintf(delta, sizeof(delta), "%+d", _lifeDelta[player]);
+            panel.setFont(fullScreen() ? &fonts::FreeSansBold18pt7b : &fonts::FreeSansBold12pt7b);
+            panel.setTextColor((r << 16) | (g << 8) | b);
+            // Just under the number, clear of the middle of the board.
+            panel.drawString(delta, w / 2, middle + (fullScreen() ? 62 : wide ? 33 : 30));
+        }
         panel.setFont(&fonts::FreeSansBold18pt7b);
         panel.setTextColor(0xD0D0D0u);
         panel.drawString("-", wide ? 20 : 11, middle);
         panel.drawString("+", w - (wide ? 20 : 11), middle);
     }
+    if (!picking) drawBadges(panel, player, w, s.flipped, s.area.x);
     if (!picking) {
         // Near the strip: the menu button covers part of some panels' far edge.
         panel.setFont(&fonts::Font2);
@@ -1190,6 +1441,13 @@ void Tracker::drawPanel(int player) {
     if (panel.textWidth(summary) > w - 10) summary = describe(true, "  ", "C ", "P ", "T ");
     if (panel.textWidth(summary) > w - 10) summary = describe(true, " ", "C", "P", "T");
     if (panel.textWidth(summary) > w - 8) summary = describe(false, " ", "C", "P", "T");
+    {
+        // Energy and experience, when there are any and there is room.
+        String extra;
+        if (p.energy) extra += " E" + String(p.energy);
+        if (p.experience) extra += " X" + String(p.experience);
+        if (extra.length() && panel.textWidth(summary + extra) <= w - 10) summary += extra;
+    }
     if (myTurn) {
         // "END TURN" comes first; add the counters when there is room.
         String text = String("END TURN   ") + summary;
@@ -1269,6 +1527,24 @@ void Tracker::drawDetails() {
                 value = String(p.poison);
                 lethal = p.poison >= _game.rules().lethalPoison;
                 break;
+            case Tile::Energy:
+                label = "ENERGY";
+                value = String(p.energy);
+                break;
+            case Tile::Experience:
+                label = g.columns > 4 ? "EXP." : "EXPERIENCE";
+                value = String(p.experience);
+                break;
+            case Tile::Monarch:
+                label = "MONARCH";
+                value = _game.monarch == _selected ? "YES" : "NO";
+                if (_game.monarch == _selected) color = 0x806000u;
+                break;
+            case Tile::Initiative:
+                label = g.columns > 4 ? "INIT." : "INITIATIVE";
+                value = _game.initiative == _selected ? "YES" : "NO";
+                if (_game.initiative == _selected) color = 0x806000u;
+                break;
             case Tile::Tax:
                 label = _game.taxLabel(_selected, t.slot);
                 value = String(p.tax(t.slot));
@@ -1288,7 +1564,7 @@ void Tracker::drawDetails() {
         page.setTextColor(lethal ? YELLOW : WHITE);
         page.drawString(value, cx, y + valueY);
         page.setTextColor(WHITE);
-        if (t.kind == Tile::Partner) {
+        if (t.kind == Tile::Partner || t.kind == Tile::Monarch || t.kind == Tile::Initiative) {
             page.setFont(&fonts::Font2);
             page.drawString("tap", cx, y + buttonY);
         } else {
@@ -1306,9 +1582,13 @@ void Tracker::drawMenu() {
     for (int i = 0; i < MENU_ITEMS; i++) {
         if (i == MENU_END && _game.finished) continue;
         if (i == MENU_TOKENS && !_tokens) continue;
-        const bool confirm = _confirming == i;
-        button(_frame, menuItem(i), confirm ? "CONFIRM?" : MENU_LABELS[i],
-               confirm ? 0xA02020u : GREY);
+        const char* label = MENU_LABELS[i];
+        uint32_t color = GREY;
+        if (i == MENU_DAYNIGHT && _game.dayNight) {
+            label = _game.dayNight == 1 ? "IT IS DAY" : "IT IS NIGHT";
+            color = _game.dayNight == 1 ? 0x8A6D00u : 0x2A3A6Au;
+        }
+        button(_frame, menuItem(i), label, color);
     }
 }
 

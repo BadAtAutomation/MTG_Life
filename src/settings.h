@@ -6,7 +6,7 @@
 
 namespace settings {
 
-enum Item { Brightness, DimAfter, DimTo, AutoOff, LowPower, ITEM_COUNT };
+enum Item { Brightness, DimAfter, DimTo, AutoOff, LowPower, TurnTimer, ITEM_COUNT };
 
 constexpr int CHOICES = 5;  // most choices any setting has
 
@@ -27,6 +27,8 @@ inline const Option& option(int item) {
         {"AUTO POWER OFF", 5, 2, {"NEVER", "15 MIN", "30 MIN", "1 HOUR", "2 HOURS"},
          {0, 900000, 1800000, 3600000, 7200000}},
         {"LOW POWER MODE", 2, 0, {"OFF", "ON"}, {0, 1}},
+        {"TURN TIMER", 5, 0, {"OFF", "1 MIN", "2 MIN", "3 MIN", "5 MIN"},
+         {0, 60000, 120000, 180000, 300000}},
     };
     return OPTIONS[item >= 0 && item < ITEM_COUNT ? item : 0];
 }
@@ -52,6 +54,8 @@ struct Settings {
             if (choice[i] < 0 || choice[i] >= option(i).count) choice[i] = option(i).fallback;
         }
     }
+
+    uint32_t turnLimitMs() const { return value(TurnTimer); }
 
     bool lowPower() const { return value(LowPower) != 0; }
 

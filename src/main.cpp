@@ -447,6 +447,11 @@ void loop() {
         wake();
         show();
     }
+    // The turn timer redraws by itself, without counting as someone using the board; running
+    // out of time does light the screen.
+    const int clock = tracker.clockTick(millis());
+    if (clock == 2) wake();
+    if (clock && !dimmed) show();
     saveChangedSettings();
     const uint32_t idleMs = millis() - lastActivityMs;
     if (!dimmed && applied.dimAfterMs() && idleMs >= applied.dimAfterMs()) {

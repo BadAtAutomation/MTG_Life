@@ -18,6 +18,10 @@ struct Command {
     enum Type {
         Life, Poison, Cast, Damage, Partner, Reset, NewGame, PickFirst,
         NextTurn, PreviousTurn, SetTurn, EndGame,  // EndGame: value = winning seat or -1
+        Energy, Experience,
+        Monarch, Initiative,  // value 1: `player` takes it; 0: nobody has it
+        DayNight,             // value 0 = neither, 1 = day, 2 = night
+        Undo,                 // takes back the latest change
         TYPE_COUNT
     };
     Type type;
@@ -75,12 +79,12 @@ public:
 // ---------------------------------------------------------------- wire format
 namespace wire {
 
-constexpr uint8_t VERSION = 2;
+constexpr uint8_t VERSION = 3;
 enum Message : uint8_t { HELLO = 1, COMMAND = 2, STATE = 3, DENIED = 4 };
 
 constexpr size_t HELLO_SIZE = 4;
 constexpr size_t COMMAND_SIZE = 11;
-constexpr size_t COUNTERS_SIZE = 6 + game::MAX_PLAYERS * game::MAX_COMMANDERS;
+constexpr size_t COUNTERS_SIZE = 8 + game::MAX_PLAYERS * game::MAX_COMMANDERS;
 constexpr size_t PLAYER_SIZE = COUNTERS_SIZE + 2 + game::DECK_LABEL_SIZE;
 constexpr size_t STATE_HEADER = 22;
 constexpr size_t STATE_SIZE = STATE_HEADER + game::MAX_PLAYERS * PLAYER_SIZE;
@@ -148,7 +152,9 @@ inline size_t encodeState(uint8_t* out, const ui::Shared& s) {
     put16(out + 16, static_cast<uint16_t>(s.game.round));
     put16(out + 18, static_cast<uint16_t>(s.game.turnsPassed));
     out[20] = static_cast<uint8_t>(s.game.winner);
-    out[21] = 0;
+    // Monarch and initiative as seat + 1 (0 = nobody), then day or night.
+    out[21] = static_cast<uint8_t>((s.game.monarch + 1) | ((s.game.initiative + 1) << 3) |
+                                   (s.game.dayNight << 6));
     uint8_t* p = out + STATE_HEADER;
     for (const game::Player& pl : s.game.players) {
         put16(p, static_cast<uint16_t>(pl.life));
@@ -161,6 +167,8 @@ inline size_t encodeState(uint8_t* out, const ui::Shared& s) {
                 p[6 + from * game::MAX_COMMANDERS + slot] = pl.commanderDamage[from][slot];
             }
         }
+        p[COUNTERS_SIZE - 2] = pl.energy;
+        p[COUNTERS_SIZE - 1] = pl.experience;
         put16(p + COUNTERS_SIZE, static_cast<uint16_t>(pl.deckId));
         memcpy(p + COUNTERS_SIZE + 2, pl.deck, game::DECK_LABEL_SIZE);
         p += PLAYER_SIZE;
@@ -183,6 +191,9 @@ inline bool decodeState(const uint8_t* in, size_t size, ui::Shared& s) {
     s.game.round = get16(in + 16);
     s.game.turnsPassed = get16(in + 18);
     s.game.winner = getSigned8(in[20]);
+    s.game.monarch = (in[21] & 7) - 1;
+    s.game.initiative = ((in[21] >> 3) & 7) - 1;
+    s.game.dayNight = in[21] >> 6;
     const uint8_t* p = in + STATE_HEADER;
     for (game::Player& pl : s.game.players) {
         pl.life = static_cast<int16_t>(get16(p));
@@ -195,6 +206,8 @@ inline bool decodeState(const uint8_t* in, size_t size, ui::Shared& s) {
                 pl.commanderDamage[from][slot] = p[6 + from * game::MAX_COMMANDERS + slot];
             }
         }
+        pl.energy = p[COUNTERS_SIZE - 2];
+        pl.experience = p[COUNTERS_SIZE - 1];
         pl.deckId = get16(p + COUNTERS_SIZE);
         memcpy(pl.deck, p + COUNTERS_SIZE + 2, game::DECK_LABEL_SIZE);
         p += PLAYER_SIZE;
