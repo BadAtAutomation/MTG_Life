@@ -34,6 +34,24 @@ To go back later: `esptool.py --chip esp32s3 -p <PORT> write_flash 0x0 original.
 
 Tested on the ES3C28P board (ESP32-S3, 16 MB flash, 8 MB PSRAM, 2.8" ILI9341 320x240 screen, FT6336 touch). The pins are in `src/display.h`. Other boards need those changed, and the project built from source.
 
+### Boards that should work
+
+Only the ES3C28P has been tested. These are the same board under other names, or use the same chips:
+
+| Board | Notes |
+| --- | --- |
+| [LCDWIKI ES3C28P](https://www.lcdwiki.com/2.8inch_ESP32-S3_Display) | The board this was built on. [Specification](https://www.lcdwiki.com/res/ES3C28P/ES3C28P_ES2N28P_Specification_V1.0.pdf) and [pinout](https://lcdwizard.com/boards/lcdwiki-es3c28p). |
+| [Hosyond ESP32-S3 2.8" touch module](https://www.amazon.com/Hosyond-ESP32-S3-Touchscreen-Bluetooth-Capacitive/dp/B0FKG7WRWV) | Sold on Amazon. Listed with the same 240x320 ILI9341V screen, 16 MB flash and 8 MB PSRAM, so it appears to be the same hardware. Check the listing says touch (capacitive). |
+
+Not the touch version: the **ES3N28P** has no touchscreen, so it cannot be used.
+
+Boards that look similar but will **not** work without code changes:
+
+- [Waveshare ESP32-S3-Touch-LCD-2.8](https://docs.waveshare.com/ESP32-S3-Touch-LCD-2.8): same size, but an ST7789 screen with a CST328 or CST3530 touch chip and different pins.
+- [Waveshare ESP32-S3-Touch-LCD-2.8C](https://www.waveshare.com/product/iot-communication/esp32-s3-touch-lcd-2.8c.htm): 480x480 screen with a GT911 touch chip.
+
+To use another board you need an ESP32-S3 with 16 MB flash and PSRAM, a touchscreen, and the screen, touch and backlight pins set in `src/display.h`. Screen layouts are written for 320x240.
+
 ## Using it
 
 - Tap the left or right half of a player's area to change life by 1; hold to change faster.

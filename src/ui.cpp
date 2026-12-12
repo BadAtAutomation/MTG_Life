@@ -77,7 +77,38 @@ bool Tracker::adjustLife(int x, int y, int amount) {
     return submit({Command::Life, i, 0, 0, lx < s.area.w / 2 ? -amount : amount, 0});
 }
 
+// A board that joined this table has no Wi-Fi and asks for ours: yes or no, over any screen.
+static const Tracker::Rect SHARE_YES{40, 132, 110, 40}, SHARE_NO{170, 132, 110, 40};
+
+bool Tracker::sharePending() const {
+    return _link && _link->status().shareAsking && _screen != Screen::PoweringOff;
+}
+
+void Tracker::drawSharePrompt() {
+    _frame.fillRoundRect(16, 44, 288, 138, 12, BLACK);
+    _frame.drawRoundRect(16, 44, 288, 138, 12, WHITE);
+    _frame.setTextColor(WHITE);
+    _frame.setFont(&fonts::FreeSansBold12pt7b);
+    _frame.drawString("SHARE YOUR WI-FI?", SCREEN_W / 2, 62);
+    char board[40];
+    snprintf(board, sizeof(board), "Board %04X wants to join", _link->status().shareBoard);
+    _frame.setFont(&fonts::FreeSans9pt7b);
+    _frame.drawString(board, SCREEN_W / 2, 90);
+    String name = _net ? _net->homeName() : String("");
+    while (name.length() > 3 && _frame.textWidth(name) > 250) name.remove(name.length() - 1);
+    _frame.setTextColor(YELLOW);
+    _frame.drawString(name, SCREEN_W / 2, 112);
+    _frame.setFont(&fonts::FreeSansBold9pt7b);
+    button(_frame, SHARE_YES, "SHARE", 0x1F6B3Au);
+    button(_frame, SHARE_NO, "NO", 0x8C2A2Au);
+}
+
 void Tracker::tap(int x, int y) {
+    if (sharePending()) {  // the question comes first; other taps wait
+        if (SHARE_YES.contains(x, y)) _link->answerShare(true);
+        else if (SHARE_NO.contains(x, y)) _link->answerShare(false);
+        return;
+    }
     if (hasTopBar() && y < BAR_H && tapTopBar(x, y)) return;
     switch (_screen) {
         case Screen::Setup: tapSetup(x, y); break;
@@ -1065,6 +1096,7 @@ void Tracker::draw() {
             break;
     }
     if (hasTopBar()) drawTopBar();
+    if (sharePending()) drawSharePrompt();
     // A joined board that has lost its host can't change anything.
     if (joined() && !_link->status().connected &&
         (_screen == Screen::Board || _screen == Screen::Details || _screen == Screen::Setup)) {

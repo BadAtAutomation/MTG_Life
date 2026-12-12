@@ -7,6 +7,7 @@
 #include <Preferences.h>
 #include <WiFi.h>
 
+#include "gwcrypto.h"
 #include "homenet.h"
 #include "protocol.h"
 #include "ui.h"
@@ -42,6 +43,17 @@ public:
     void join(uint16_t hostId) override;
     void leave() override;
     bool send(const ui::Command& c) override;
+    bool setGatewayKey(const char* typed) override;
+    void answerShare(bool yes) override;
+#ifdef UI_DEBUG
+    void debugShare() {
+        _shareConn = 0xFFFE;
+        _shareAtMs = millis();
+        _status.shareAsking = true;
+        _status.shareBoard = 0x3F2A;
+        changed(GameChanged);
+    }
+#endif
 
 private:
     struct Event {
@@ -134,6 +146,21 @@ private:
     uint32_t _nextStatusMs = 0;
     void refreshStatus(uint32_t now);
     void rememberGateway(const char* name, const char* ssid);
+    // Sharing the host's Wi-Fi with a board that has none.
+    void askForWifi();
+    void offerShare(const Peer& peer, const uint8_t* pub);
+    void receiveShare(const Event& e);
+    void endShareAsk();
+    void send(uint16_t conn, const uint8_t* data, size_t size);
+    psa_key_id_t _askKey = 0;       // client: waiting for an answer
+    uint8_t _askPub[65] = {};
+    uint32_t _askAtMs = 0;
+    bool _asked = false;
+    uint16_t _shareConn = 0;        // host: who is asking
+    uint8_t _sharePub[65] = {};
+    uint32_t _shareAtMs = 0;
+    uint8_t _gwSecret[32] = {};   // what the gateway key stands for
+    bool _gwHasKey = false;
     uint32_t _nextFetchMs = 0;    // no new attempt to read a gateway before this
     ui::LinkStatus _status;
     Preferences _prefs;

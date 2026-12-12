@@ -44,7 +44,7 @@ $('go').onclick=()=>{
   if(!f){$('msg').textContent='Choose the file first.';return}
   if(!/\.bin$/i.test(f.name)){$('msg').textContent='That is not a .bin file.';return}
   const x=new XMLHttpRequest();
-  x.open('POST','/update');
+  x.open('POST','/update?size='+f.size);
   $('bar').hidden=false;$('go').disabled=true;
   x.upload.onprogress=e=>{if(e.lengthComputable)$('bar').value=e.loaded*100/e.total};
   x.onload=()=>{$('msg').textContent=x.status==200?'Done. The board is restarting; this page works again in about 20 seconds.':'Failed: '+x.responseText;$('go').disabled=false};
@@ -174,16 +174,18 @@ void Portal::handleUpload() {
     if (upload.status == UPLOAD_FILE_START) {
         _updateOk = false;
         _updateError = "";
+        // The page says how big the file is: the signature check needs it up front.
+        _updateSize = static_cast<size_t>(_server.arg("size").toInt());
         if (!ota::setBusy(true)) {
             _updateError = "An update is already running";
-        } else if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
-            _updateError = Update.errorString();
+        } else if (_updateSize < 1024 || !ota::beginUpdate(_updateSize)) {
+            _updateError = _updateSize < 1024 ? "use the update page" : ota::updateError();
             ota::setBusy(false);
         }
     } else if (upload.status == UPLOAD_FILE_WRITE) {
         if (_updateError.length()) return;
         if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
-            _updateError = Update.errorString();
+            _updateError = ota::updateError();
             Update.abort();
             ota::setBusy(false);
             return;
@@ -202,7 +204,7 @@ void Portal::handleUpload() {
         if (Update.end(true)) {
             _updateOk = true;
         } else {
-            _updateError = Update.errorString();
+            _updateError = ota::updateError();
         }
         ota::setBusy(false);
     } else if (upload.status == UPLOAD_FILE_ABORTED) {
@@ -403,6 +405,18 @@ void Portal::forgetHome() {
     _failed = false;
     _try = _tryPassword = "";
     applyHome();
+}
+
+bool Portal::homeLogin(String& ssid, String& password) {
+    if (_uplink != Uplink::Connected) return false;
+    ssid = WiFi.SSID();
+    for (int i = 0; i < _library.homeCount(); i++) {
+        if (_library.homeNetwork(i) == ssid) {
+            password = _library.homePassword(i);
+            return true;
+        }
+    }
+    return false;
 }
 
 Reply Portal::outcome(bool ok, const char* error, int id) {

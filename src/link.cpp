@@ -7,6 +7,8 @@
 #include <lwip/sockets.h>
 #include <mdns.h>
 
+#include "gwcrypto.h"
+
 namespace net {
 namespace {
 
@@ -61,6 +63,12 @@ bool Link::begin() {
     _prefs.getBytes("members", _members, sizeof(_members));
     _prefs.getString("gwname", _gwName, sizeof(_gwName));
     _prefs.getString("gwssid", _gwSsid, sizeof(_gwSsid));
+    {
+        char key[gwcrypto::KEY_CHARS + 1];
+        const String saved = _prefs.getString("gwkey", "");
+        _gwHasKey = gwcrypto::normalize(saved.c_str(), key) && gwcrypto::derive(key, _gwSecret);
+        _status.gatewayKey = _gwHasKey ? 1 : 0;
+    }
     _savedView = _prefs.getInt("view", -1);
     _tracker.setView(_savedView);
     const int role = _prefs.getInt("role", ui::LinkStatus::Off);
@@ -290,6 +298,8 @@ void Link::hostEvent(const Event& e) {
         if (e.data[0] == wire::HELLO && e.size == wire::HELLO_SIZE) {
             if (found->accepted && isWifi(found->conn)) return;  // just a keep-alive
             if (e.data[1] == wire::VERSION) greet(*found, wire::get16(e.data + 2));
+        } else if (found->accepted && e.data[0] == wire::WIFI_ASK) {
+            if (e.size == wire::WIFI_ASK_SIZE) offerShare(*found, e.data + 1);
         } else if (found->accepted) {
             ui::Command c;
             if (wire::decodeCommand(e.data, e.size, c) && _tracker.apply(c, found->boardId)) {
@@ -334,6 +344,14 @@ void Link::sendState(const Peer& peer, const uint8_t* data) {
 
 void Link::hostTick(uint32_t now) {
     wifiHostTick(now);
+    if (_status.shareAsking) {
+        bool here = _shareConn == 0xFFFE;  // 0xFFFE: the test hook's pretend board
+        for (const Peer& peer : _peers) here = here || (peer.used && peer.conn == _shareConn);
+        if (!here || static_cast<int32_t>(now - _shareAtMs) > 60000) {  // they left, or nobody answered
+            _status.shareAsking = false;
+            changed(Redraw);
+        }
+    }
     int accepted = 0, connected = 0;
     for (Peer& peer : _peers) {
         if (!peer.used) continue;
@@ -375,6 +393,111 @@ void Link::hostTick(uint32_t now) {
     }
 }
 
+// ---------------------------------------------------------------- sharing Wi-Fi
+
+void Link::send(uint16_t conn, const uint8_t* data, size_t size) {
+    if (isWifi(conn)) {
+        writeFrame(_tcp[conn - WIFI_CONN], data, size);
+    } else if (_server->getPeerMTU(conn) >= size + 3) {
+        _toClients->notify(data, size, conn);
+    }
+}
+
+// Host: a joined board that has no Wi-Fi asks for ours. The owner of this board decides.
+void Link::offerShare(const Peer& peer, const uint8_t* pub) {
+    if (!wifiUp() || isWifi(peer.conn) || _status.shareAsking) return;
+    memcpy(_sharePub, pub, sizeof(_sharePub));
+    _shareConn = peer.conn;
+    _shareAtMs = millis();
+    _status.shareAsking = true;
+    _status.shareBoard = peer.boardId;
+    changed(GameChanged);  // wakes the screen
+}
+
+void Link::answerShare(bool yes) {
+    if (!_status.shareAsking) return;
+    _status.shareAsking = false;
+    changed(Redraw);
+    String ssid, password;
+    if (!yes) return;
+    if (!_home || !_home->homeLogin(ssid, password)) {
+        Serial.println("Share: this board's own login is not available");
+        return;
+    }
+    uint8_t pub[gwcrypto::PUB_SIZE], secret[32];
+    const psa_key_id_t mine = gwcrypto::newPair(pub);
+    if (!mine) return;
+    const bool ok = gwcrypto::agree(mine, _sharePub, _sharePub, pub, secret);
+    psa_destroy_key(mine);
+    if (!ok) return;
+    JsonDocument doc;
+    doc["s"] = ssid;
+    doc["p"] = password;
+    String text;
+    serializeJson(doc, text);
+    uint8_t message[1 + gwcrypto::PUB_SIZE + 112 + gwcrypto::OVERHEAD];
+    if (text.length() > 112) return;  // 32 + 63 characters and the JSON around them fit
+    message[0] = wire::WIFI_LOGIN;
+    memcpy(message + 1, pub, sizeof(pub));
+    if (!gwcrypto::seal(secret, reinterpret_cast<const uint8_t*>(text.c_str()), text.length(),
+                        message + 1 + gwcrypto::PUB_SIZE)) {
+        return;
+    }
+    send(_shareConn, message, 1 + gwcrypto::PUB_SIZE + text.length() + gwcrypto::OVERHEAD);
+    Serial.printf("Share: sent the login (%u bytes), mtu %u\n",
+                  static_cast<unsigned>(1 + gwcrypto::PUB_SIZE + text.length() + gwcrypto::OVERHEAD),
+                  static_cast<unsigned>(_server->getPeerMTU(_shareConn)));
+}
+
+// Client: asks the host to share its Wi-Fi, with a throwaway public key for the answer.
+void Link::askForWifi() {
+    endShareAsk();
+    uint8_t message[wire::WIFI_ASK_SIZE];
+    _askKey = gwcrypto::newPair(_askPub);
+    if (!_askKey) return;
+    message[0] = wire::WIFI_ASK;
+    memcpy(message + 1, _askPub, sizeof(_askPub));
+    const bool written = _toHost && _toHost->writeValue(message, sizeof(message), true);
+    Serial.printf("Share: asked the host, written=%d\n", written);
+    if (!written) {
+        endShareAsk();
+        return;
+    }
+    _askAtMs = millis();
+    _status.notice = "Asked the host to share its Wi-Fi";
+    changed(Redraw);
+}
+
+void Link::endShareAsk() {
+    if (_askKey) Serial.println("Share: question ended");
+    if (_askKey) psa_destroy_key(_askKey);
+    _askKey = 0;
+}
+
+void Link::receiveShare(const Event& e) {
+    Serial.printf("Share: answer of %u bytes, asking=%d\n", e.size, _askKey != 0);
+    if (!_askKey || e.size < 1 + gwcrypto::PUB_SIZE + gwcrypto::OVERHEAD + 2) return;
+    const uint8_t* hostPub = e.data + 1;
+    uint8_t secret[32], text[130];
+    const size_t sealed = e.size - 1 - gwcrypto::PUB_SIZE;
+    if (sealed > sizeof(text) + gwcrypto::OVERHEAD ||
+        !gwcrypto::agree(_askKey, hostPub, _askPub, hostPub, secret)) {
+        return;
+    }
+    const int size = gwcrypto::open(secret, e.data + 1 + gwcrypto::PUB_SIZE, sealed, text);
+    JsonDocument doc;
+    if (size <= 0 || deserializeJson(doc, text, size) || !doc["s"].is<const char*>()) {
+        Serial.println("Share: the answer would not open");
+        return;
+    }
+    endShareAsk();
+    if (_home && _home->homeState() == ui::HomeNetwork::None &&
+        _home->joinHome(doc["s"].as<const char*>(), doc["p"] | "")) {
+        _status.notice = "Joining the host's Wi-Fi";
+    }
+    changed(Redraw);
+}
+
 // ---------------------------------------------------------------- client
 
 void Link::clientEvent(const Event& e) {
@@ -399,6 +522,10 @@ void Link::clientEvent(const Event& e) {
         _bleAfterMs = millis() + WIFI_FIRST_MS;
         startScan();
     } else if (e.type == Event::Notified && e.size) {
+        if (e.data[0] == wire::WIFI_LOGIN) {
+            receiveShare(e);
+            return;
+        }
         if (e.data[0] == wire::DENIED) {
             leave();
             _status.notice = "Refused. Open Link on the host.";
@@ -473,7 +600,21 @@ void Link::clientTick(uint32_t now) {
         }
     }
     wifiClientTick(now);
-    if (_status.role != ui::LinkStatus::Client) return;
+    if (_status.role != ui::LinkStatus::Client) {
+        endShareAsk();
+        return;
+    }
+    if (!_status.connected) _asked = false;
+    if (_status.connected && _toHost && !_viaWifi && !_asked && _home &&
+        _home->homeState() == ui::HomeNetwork::None) {
+        _asked = true;  // one ask per connection; the host decides
+        askForWifi();
+    }
+    if (_askKey && static_cast<int32_t>(now - _askAtMs) > 120000) {
+        endShareAsk();
+        _status.notice = "The host did not share its Wi-Fi";
+        changed(Redraw);
+    }
     if (linked() && static_cast<int32_t>(now - _lastHeardMs) > static_cast<int32_t>(HOST_SILENT_MS)) {
         if (_viaWifi) {
             dropTcp();
@@ -708,7 +849,7 @@ void Link::discoverTask(void* self) {
 
 // Without Wi-Fi, now and then listen for a few seconds for a gateway.
 void Link::gatewayTick(uint32_t now) {
-    if (!_home || !_status.available) return;
+    if (!_home || !_status.available || !_gwHasKey) return;
     const ui::HomeNetwork::State state = _home->homeState();
     if (state == ui::HomeNetwork::Connecting) return;
     // On Wi-Fi already, only look to learn whether a gateway is here, and only once.
@@ -727,9 +868,10 @@ void Link::gatewayTick(uint32_t now) {
     Serial.printf("Gateway: looking (%d), wifi state %d\n", ok, static_cast<int>(state));
 }
 
-// Reads the home Wi-Fi login from a gateway over an encrypted link and joins it.
+// Reads the home Wi-Fi login from a gateway (sealed with its key) and joins it.
 void Link::fetchLogin(const Event& gateway) {
     if (!_home || _home->homeState() == ui::HomeNetwork::Connecting) return;
+    if (!_gwHasKey) return;  // without the key a login can't be read, so don't even connect
     if (wifiUp() && _gwSsid[0]) return;
     if (static_cast<int32_t>(millis() - _nextFetchMs) < 0) return;
     char name[sizeof(_gwName)] = "";
@@ -741,14 +883,25 @@ void Link::fetchLogin(const Event& gateway) {
         _gwClient->setConnectTimeout(CONNECT_TIMEOUT_MS);
     }
     bool joined = false;
-    if (_gwClient->connect(NimBLEAddress(gateway.address)) && _gwClient->secureConnection()) {
+    if (_gwClient->connect(NimBLEAddress(gateway.address))) {
         NimBLERemoteService* service = _gwClient->getService(GATEWAY_UUID);
         NimBLERemoteCharacteristic* login =
             service ? service->getCharacteristic(LOGIN_UUID) : nullptr;
         if (login) {
             const NimBLEAttValue value = login->readValue();
+            // Sealed with the gateway's key: anything that doesn't open with ours is ignored.
+            uint8_t text[200];
+            const int size = value.size() > sizeof(text) + gwcrypto::OVERHEAD
+                                 ? -1
+                                 : gwcrypto::open(_gwSecret, value.data(), value.size(), text);
+            if (size < 0 && value.size()) {
+                if (_status.gatewayKey != 2) changed(Redraw);
+                _status.gatewayKey = 2;
+            }
             JsonDocument doc;
-            if (!deserializeJson(doc, value.c_str(), value.size()) && doc["s"].is<const char*>()) {
+            if (size > 0 && !deserializeJson(doc, text, size) && doc["s"].is<const char*>()) {
+                if (_status.gatewayKey != 1) changed(Redraw);
+                _status.gatewayKey = 1;
                 const char* ssid = doc["s"].as<const char*>();
                 if (wifiUp()) {
                     // Already online: just learn whether this is the gateway's network.
@@ -763,6 +916,23 @@ void Link::fetchLogin(const Event& gateway) {
     if (_gwClient->isConnected()) _gwClient->disconnect();
     Serial.println(joined ? "Gateway: joining its network" : "Gateway: no login received");
     if (_status.role == ui::LinkStatus::Client || _status.role == ui::LinkStatus::Searching) startScan();
+}
+
+bool Link::setGatewayKey(const char* typed) {
+    char key[gwcrypto::KEY_CHARS + 1];
+    if (!typed || !*typed) {
+        _gwHasKey = false;
+        _prefs.putString("gwkey", "");
+    } else {
+        if (!gwcrypto::normalize(typed, key) || !gwcrypto::derive(key, _gwSecret)) return false;
+        _gwHasKey = true;
+        _prefs.putString("gwkey", key);
+    }
+    _status.gatewayKey = _gwHasKey ? 1 : 0;
+    _nextFetchMs = 0;  // try a gateway straight away
+    _nextGatewayMs = 0;
+    changed(Redraw);
+    return true;
 }
 
 void Link::rememberGateway(const char* name, const char* ssid) {

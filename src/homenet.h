@@ -35,6 +35,8 @@ public:
     // Tries a network; it is saved only once it works. Empty password = open.
     virtual bool joinHome(const char* ssid, const char* password) = 0;
     virtual void forgetHome() = 0;
+    // The login of the network this board is on now (for sharing it). False if not on one.
+    virtual bool homeLogin(String& ssid, String& password) = 0;
     // Changes whenever something the screen shows has changed.
     virtual uint32_t revision() = 0;
 };

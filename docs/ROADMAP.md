@@ -20,7 +20,6 @@ Built: energy and experience counters, monarch and initiative markers, day/night
 - A spectator view on the phone page, with a read-only link.
 - Tables with more than two boards, tested properly.
 - More than one gateway on a network.
-- Updating the gateway over Wi-Fi.
 
 ## Records
 
@@ -30,9 +29,10 @@ Built: energy and experience counters, monarch and initiative markers, day/night
 
 ## Updating and security
 
-- Signed update images, and automatic rollback if an update fails to start.
-- A BOOT-button window on the gateway before it hands out the Wi-Fi login, so a nearby device can't read it unasked.
-- A "noreply" email on public commits (the existing history still shows the original address).
+Built: updates must carry the project's signature, a board that fails to start after an update goes back to the previous version by itself, and a gateway only gives the Wi-Fi login to trackers that have its key, and a host can share its Wi-Fi with a board that joins its table once the host taps SHARE (see GATEWAY.md).
+
+- Rewrite the public history so the old commit email no longer shows (new commits already use the GitHub "noreply" address). It changes every commit ID and the release tags, so it needs a deliberate decision.
+- Update the gateway itself over Wi-Fi, signed the same way.
 
 ## The board itself
 

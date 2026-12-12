@@ -18,6 +18,12 @@ constexpr const char* VERSION = FIRMWARE_VERSION;
 bool busy();
 bool setBusy(bool on);  // returns false if it was already busy and `on` is true
 
+// Starts writing an update of `size` bytes (the file with its signature on the end).
+// Boards only install files signed with the project's key, whichever way they arrive.
+bool beginUpdate(size_t size);
+// Why the last update was refused, in a few words.
+const char* updateError();
+
 // Whether version text like "v1.2.0" is newer than "1.1.5".
 bool newer(const char* candidate, const char* current);
 

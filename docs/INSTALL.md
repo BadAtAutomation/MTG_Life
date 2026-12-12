@@ -4,7 +4,7 @@ This puts the tracker software ("firmware") on your board. You don't need to ins
 
 ## What you need
 
-- A supported board: the **ES3C28P** (ESP32-S3 with a 2.8" touchscreen). See the README for other boards.
+- A supported board: the **ES3C28P** (ESP32-S3 with a 2.8" touchscreen). See the [README](../README.md#boards-that-should-work) for links to compatible boards.
 - A **USB cable that carries data**. Some cables only charge; if the computer doesn't see the board, try another cable.
 - A computer with **Google Chrome or Microsoft Edge**. Firefox and Safari can't do this.
 
@@ -52,7 +52,7 @@ This puts the tracker software ("firmware") on your board. You don't need to ins
 Your board keeps its decks, game history and settings. It needs to be on your home Wi-Fi first (on the board: **Settings, Phones, Home Wi-Fi**).
 
 - **From the board:** open the **SETTINGS** tab, press **UPDATE**, then **CHECK**. If there is a newer version, press **INSTALL**. The board downloads it, installs it and restarts by itself. Leave it on and plugged in until it comes back.
-- **From a phone or computer:** download `mtg-life-app.bin` from the [releases page](https://github.com/BadAtAutomation/MTG_Life/releases), open the board's web page, tap **Menu**, then **Update firmware**, choose the file and send it.
+- **From a phone or computer:** download `mtg-life-app.bin` from the [releases page](https://github.com/BadAtAutomation/MTG_Life/releases), open the board's web page, tap **Menu**, then **Update firmware**, choose the file and send it. Boards only install updates signed by the project, so a file that was edited or built by someone else is refused. If a new version fails to start, the board goes back to the previous one by itself.
 
 Boards installed before this feature existed need one cable or web-installer update first (below). After that, updates work over Wi-Fi.
 

@@ -5,6 +5,10 @@
 // and type its password on the page that opens. After that the gateway joins your home
 // network by itself, and the setup hotspot stays off. To change the network later, hold the
 // BOOT button for 3 seconds and the hotspot comes back.
+//
+// The setup page also shows the gateway's key (like ABCDE-FGHJK). Type it into each tracker once
+// (Wi-Fi screen, KEY). The Wi-Fi login goes out over Bluetooth sealed with that key, so only
+// trackers that know it can read it.
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <DNSServer.h>
@@ -13,6 +17,8 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include <esp_wifi.h>
+
+#include "../src/gwcrypto.h"
 
 namespace {
 
@@ -41,6 +47,10 @@ Bluetooth.</p>
 <label style="display:block;margin:4px 0"><input id="show" type="checkbox" style="width:auto;margin-right:8px">Show password</label>
 <button id="go">Save and connect</button>
 <div id="msg"></div><small id="now"></small>
+<hr style="border-color:#334;margin:18px 0">
+<p>Key for your trackers: <b id="key" style="font-size:20px;letter-spacing:1px">...</b></p>
+<small>Type it on each tracker (Wi-Fi screen, KEY). Without it a tracker can't read the Wi-Fi login.</small>
+<button id="newkey" style="background:#445;margin-top:10px">Make a new key</button>
 <script>
 const $=id=>document.getElementById(id);
 async function scan(){
@@ -55,6 +65,7 @@ async function scan(){
 }
 async function status(){
   try{const s=await (await fetch('/status')).json();
+    if(s.key)$('key').textContent=s.key;
     $('now').textContent=s.saved?('Saved: '+s.saved+' - '+s.state+(s.ip?' ('+s.ip+')':'')):'No network saved yet.';
     if(s.state=='connected'&&window.waiting){$('msg').textContent='Connected. Trackers will pick it up over Bluetooth.';window.waiting=false}
     else if(s.state=='failed'&&window.waiting){$('msg').textContent='Could not join. Check the password, and that the network is in range of the gateway.';window.waiting=false}
@@ -68,6 +79,10 @@ $('go').onclick=async()=>{
   const r=await fetch('/save',{method:'POST',body:b});
   $('msg').textContent=r.ok?'Connecting... this page will lose the gateway for a moment. If its Wi-Fi disappears for good, it worked. If it comes back, it failed: rejoin it and check the password.':'That did not work: '+await r.text();window.waiting=r.ok;
 };
+$('newkey').onclick=async()=>{
+  if(!confirm('Trackers will need the new key typed in again. Make a new key?'))return;
+  await fetch('/newkey',{method:'POST'});
+};
 $('show').onchange=()=>{$('pw').type=$('show').checked?'text':'password'};
 function pick(){$('own').style.display=$('net').value==''?'block':'none'}
 $('net').onchange=pick;
@@ -80,6 +95,9 @@ DNSServer dns;
 NimBLECharacteristic* login = nullptr;
 
 String savedSsid, savedPass;
+char gatewayKey[gwcrypto::KEY_CHARS + 1] = "";
+uint8_t secret[32];
+bool sealWithKey = false;
 enum class State { NoNetwork, Joining, Connected, Failed } state = State::NoNetwork;
 bool hotspotOn = false;
 bool trying = false;          // joining a network that isn't saved yet
@@ -97,7 +115,19 @@ String gatewayName() {
     return name;
 }
 
-// What trackers read: only a login that is known to work.
+// The key trackers need to read the login. Made once, then kept.
+void loadKey() {
+    String saved = prefs.getString("key", "");
+    if (!gwcrypto::normalize(saved.c_str(), gatewayKey)) {
+        gwcrypto::makeKey(gatewayKey);
+        prefs.putString("key", gatewayKey);
+    }
+    gwcrypto::derive(gatewayKey, secret);
+    lastLogin = "";  // sealed afresh with the new key
+    Serial.printf("Gateway key: %s\n", gwcrypto::show(gatewayKey).c_str());
+}
+
+// What trackers read: only a login that is known to work, sealed with the gateway's key.
 void publishLogin() {
     String text;
     if (state == State::Connected && savedSsid.length()) {
@@ -108,7 +138,17 @@ void publishLogin() {
     }
     if (text == lastLogin) return;
     lastLogin = text;
-    if (login) login->setValue(reinterpret_cast<const uint8_t*>(text.c_str()), text.length());
+    if (login) {
+        if (text.length() && text.length() < 200) {
+            uint8_t sealed[200 + gwcrypto::OVERHEAD];
+            if (gwcrypto::seal(secret, reinterpret_cast<const uint8_t*>(text.c_str()), text.length(),
+                               sealed)) {
+                login->setValue(sealed, text.length() + gwcrypto::OVERHEAD);
+            }
+        } else {
+            login->setValue(nullptr, 0);
+        }
+    }
     Serial.println(text.length() ? "Login ready for trackers" : "Login withdrawn");
 }
 
@@ -197,6 +237,7 @@ void setUpServer() {
         JsonDocument doc;
         doc["saved"] = trying ? trySsid : savedSsid;
         doc["state"] = stateName();
+        doc["key"] = hotspotOn ? gwcrypto::show(gatewayKey) : String("");
         doc["ip"] = state == State::Connected ? WiFi.localIP().toString() : String("");
         String out;
         serializeJson(doc, out);
@@ -219,6 +260,18 @@ void setUpServer() {
         pendingAtMs = millis();
         server.send(200, "text/plain", "ok");
     });
+    server.on("/newkey", HTTP_POST, []() {
+        if (!hotspotOn) {
+            server.send(403, "text/plain", "Hold BOOT for 3 seconds first");
+            return;
+        }
+        gwcrypto::makeKey(gatewayKey);
+        prefs.putString("key", gatewayKey);
+        gwcrypto::derive(gatewayKey, secret);
+        lastLogin = "";
+        Serial.printf("New gateway key: %s\n", gwcrypto::show(gatewayKey).c_str());
+        server.send(200, "text/plain", "ok");
+    });
     // Any other address opens the setup page, so phones show it as a sign-in page.
     server.onNotFound([]() {
         server.sendHeader("Location", "http://192.168.4.1/");
@@ -229,12 +282,11 @@ void setUpServer() {
 
 void setUpBluetooth() {
     NimBLEDevice::init(gatewayName().c_str());
-    // The login travels over an encrypted link.
-    NimBLEDevice::setSecurityAuth(false, false, true);
+    // The login is sealed with the gateway's key, so the link itself needs no pairing.
     NimBLEServer* ble = NimBLEDevice::createServer();
     NimBLEService* service = ble->createService(SERVICE_UUID);
     login = service->createCharacteristic(LOGIN_UUID,
-                                          NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC);
+                                          NIMBLE_PROPERTY::READ);
     service->start();
     NimBLEAdvertising* adv = NimBLEDevice::getAdvertising();
     adv->addServiceUUID(SERVICE_UUID);
@@ -251,6 +303,7 @@ void setup() {
     prefs.begin("gateway", false);
     savedSsid = prefs.getString("ssid", "");
     savedPass = prefs.getString("pass", "");
+    loadKey();
 
     // Seeed XIAO ESP32-C6: GPIO3 low turns the antenna switch on, GPIO14 low picks the
     // built-in antenna (high would pick the plug-in one).
@@ -308,6 +361,7 @@ void loop() {
         const int bar = line.indexOf('|');
         if (line.startsWith("forget")) {
             prefs.clear();
+            prefs.putString("key", gatewayKey);  // the key stays: only the network is forgotten
             savedSsid = "";
             savedPass = "";
             trying = false;

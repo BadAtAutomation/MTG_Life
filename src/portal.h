@@ -51,6 +51,7 @@ public:
     int found(Found* out, int most) override;
     bool joinHome(const char* ssid, const char* password) override;
     void forgetHome() override;
+    bool homeLogin(String& ssid, String& password) override;
     uint32_t revision() override { return _revision; }
     // Joins the saved home network, or leaves it if none is saved.
     void applyHome();
@@ -80,6 +81,7 @@ private:
     std::function<void()> _beforeRestart;
     bool _updateOk = false;
     String _updateError;
+    size_t _updateSize = 0;
     uint32_t _restartAtMs = 0;
     void handleUpload();
 

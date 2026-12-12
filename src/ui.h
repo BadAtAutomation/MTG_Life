@@ -268,6 +268,8 @@ private:
     void openDice();
     void tapDice(int x, int y);
     void drawDice();
+    bool sharePending() const;
+    void drawSharePrompt();
     void drawBadges(LGFX_Sprite& panel, int player, int w, bool flipped, int areaX);
     bool turnOverTime() const;
     uint32_t turnSeconds() const;
@@ -349,6 +351,7 @@ private:
     int _webUpdatePercent = -1;  // a file from a phone is arriving
     bool _showList = false;       // Wi-Fi screen: list of networks, not the status
     bool _confirmForget = false;
+    bool _typingKey = false;  // the keyboard is taking a gateway key
     bool _typingName = false;     // keyboard: the network name, not its password
     String _typed, _chosen, _keyTitle;       // text so far; the network being set up
     int _keyPage = 0;             // 0 abc, 1 ABC, 2 numbers, 3 symbols

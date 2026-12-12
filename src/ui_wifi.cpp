@@ -15,7 +15,8 @@ enum KeyCode {
 };
 
 constexpr int thirdXWifi(int i) { return 6 + i * 104; }
-constexpr int MAX_NAME = 32, MAX_PASSWORD = 63;
+constexpr int MAX_NAME = 32, MAX_PASSWORD = 63, MAX_GATEWAY_KEY = 11;
+const Tracker::Rect GATEWAY_KEY_BUTTON{262, 3, 54, 28};
 constexpr int KEY_TOP = 40, KEY_PITCH = 48, KEY_H = 44;
 
 // Three rows of characters for each page.
@@ -40,6 +41,11 @@ void Tracker::tapWifi(int x, int y) {
     }
     const Rect left{thirdXWifi(0), FOOT_Y, 100, FOOT_H}, middle{thirdXWifi(1), FOOT_Y, 100, FOOT_H},
         right{thirdXWifi(2), FOOT_Y, 100, FOOT_H};
+    if (!_showList && _link && GATEWAY_KEY_BUTTON.contains(x, y)) {
+        openKeyboard("Gateway key (shown on its setup page)", false);
+        _typingKey = true;
+        return;
+    }
     if (right.contains(x, y)) {
         _confirmForget = false;
         if (_showList) _showList = false;
@@ -168,10 +174,18 @@ void Tracker::drawWifi() {
             say("Check the password and try again.", 126, &fonts::Font2, 0xC0C0C0u);
             break;
     }
+    if (_link) {
+        const uint8_t k = _link->status().gatewayKey;
+        say(k == 0 ? "Gateway key not typed in yet (KEY)" : k == 2 ? "The gateway refused the key (KEY)"
+                                                                     : "Gateway key is set",
+            176, &fonts::Font2, k == 2 ? RED : 0x909090u);
+        _frame.setFont(&fonts::FreeSansBold9pt7b);
+        button(_frame, GATEWAY_KEY_BUTTON, "KEY", k == 1 ? GREY : 0x1F4E8Cu);
+    }
     if (_net->knownCount() > 0) {
         say(String(_net->knownCount()) + (_net->knownCount() == 1 ? " network" : " networks") +
                 " remembered, joined automatically",
-            186, &fonts::Font2, 0x909090u);
+            191, &fonts::Font2, 0x909090u);
     }
     _frame.setFont(&fonts::FreeSans9pt7b);
     button(_frame, left, "SCAN", 0x1F4E8Cu);
@@ -185,6 +199,7 @@ void Tracker::drawWifi() {
 
 void Tracker::openKeyboard(const String& title, bool isName) {
     _typingName = isName;
+    _typingKey = false;
     _typed = "";
     _keyPage = 0;
     _keyError = nullptr;
@@ -225,7 +240,7 @@ void Tracker::tapWifiKeys(int x, int y) {
     const int n = keyboardKeys(keys);
     for (int i = 0; i < n; i++) {
         if (!keys[i].r.contains(x, y)) continue;
-        const int limit = _typingName ? MAX_NAME : MAX_PASSWORD;
+        const int limit = _typingKey ? MAX_GATEWAY_KEY : _typingName ? MAX_NAME : MAX_PASSWORD;
         _keyError = nullptr;
         switch (keys[i].code) {
             case KEY_SHIFT:
@@ -251,6 +266,16 @@ void Tracker::tapWifiKeys(int x, int y) {
 }
 
 void Tracker::finishKeyboard() {
+    if (_typingKey) {
+        if (!_link || !_link->setGatewayKey(_typed.c_str())) {
+            _keyError = "A key is 10 letters and digits";
+            return;
+        }
+        _typed = "";
+        _typingKey = false;
+        _screen = Screen::Wifi;
+        return;
+    }
     if (_typingName) {
         if (!_typed.length()) {
             _keyError = "Type the network's name";

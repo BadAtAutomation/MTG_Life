@@ -5,6 +5,9 @@
 #include <Update.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
+#include <Updater_Signing.h>
+
+#include "update_key.h"
 
 namespace ota {
 namespace {
@@ -32,6 +35,20 @@ void parts(const char* text, int out[3]) {
 }
 
 }  // namespace
+
+bool beginUpdate(size_t size) {
+#ifndef ALLOW_UNSIGNED_UPDATES
+    static UpdaterECDSAVerifier verifier(reinterpret_cast<const uint8_t*>(UPDATE_PUBLIC_KEY),
+                                         sizeof(UPDATE_PUBLIC_KEY), HASH_SHA256);
+    if (!Update.installSignature(&verifier)) return false;
+#endif
+    return Update.begin(size);
+}
+
+const char* updateError() {
+    if (Update.getError() == UPDATE_ERROR_SIGN) return "not signed by the project";
+    return Update.errorString();
+}
 
 bool busy() { return working; }
 
@@ -198,7 +215,7 @@ void Service::installRelease() {
         fail("The download did not start");
         return;
     }
-    if (!Update.begin(length)) {
+    if (!beginUpdate(length)) {
         http.end();
         fail("Not enough room for it");
         return;
@@ -243,7 +260,8 @@ void Service::installRelease() {
     return;
 #endif
     if (!Update.end(true)) {
-        fail("That file is not a valid update");
+        fail(Update.getError() == UPDATE_ERROR_SIGN ? "Not signed by the project"
+                                                    : "That file is not a valid update");
         return;
     }
     set(Done);
