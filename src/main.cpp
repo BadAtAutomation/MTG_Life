@@ -286,10 +286,6 @@ static void handleSerial() {
     } else if (line == "batt") {
         Serial.printf("{\"mv\":%d,\"raw\":%d,\"pct\":%d,\"usb\":%d}\n", batteryMillivolts,
                       battery::readMillivolts(), tracker.batteryPercent(), tracker.onUsb());
-    } else if (line.startsWith("gwkey")) {
-        // gwkey ABCDE-FGHJK sets the gateway key; "gwkey" alone clears it
-        const bool ok = boardLink.setGatewayKey(line.substring(5).c_str() + (line.length() > 5));
-        Serial.println(ok ? "OK" : "bad key");
     } else if (line == "shareprompt") {
         boardLink.debugShare();
         wake();
@@ -297,26 +293,22 @@ static void handleSerial() {
         Serial.println("OK");
     } else if (line == "sharetest") {
         // both sides of a Wi-Fi share, on this board: keys, secret, sealed login
-        uint8_t a[65], h[65], sa[32], sh[32], sealed[64 + gwcrypto::OVERHEAD], back[64];
-        const psa_key_id_t ka = gwcrypto::newPair(a), kh = gwcrypto::newPair(h);
-        const bool agreed = ka && kh && gwcrypto::agree(ka, h, a, h, sa) &&
-                            gwcrypto::agree(kh, a, a, h, sh) && !memcmp(sa, sh, 32);
+        uint8_t a[65], h[65], sa[32], sh[32], sealed[64 + sharecrypto::OVERHEAD], back[64];
+        const psa_key_id_t ka = sharecrypto::newPair(a), kh = sharecrypto::newPair(h);
+        const bool agreed = ka && kh && sharecrypto::agree(ka, h, a, h, sa) &&
+                            sharecrypto::agree(kh, a, a, h, sh) && !memcmp(sa, sh, 32);
         const char* login = "{\"s\":\"Vision \",\"p\":\"hunter2hunter2\"}";
-        const bool sealedOk = agreed && gwcrypto::seal(sa, reinterpret_cast<const uint8_t*>(login),
+        const bool sealedOk = agreed && sharecrypto::seal(sa, reinterpret_cast<const uint8_t*>(login),
                                                        strlen(login), sealed);
-        const int n = sealedOk ? gwcrypto::open(sh, sealed, strlen(login) + gwcrypto::OVERHEAD, back) : -1;
+        const int n = sealedOk ? sharecrypto::open(sh, sealed, strlen(login) + sharecrypto::OVERHEAD, back) : -1;
         sealed[20] ^= 1;  // a changed byte must not open
         const bool same = n == static_cast<int>(strlen(login)) && !memcmp(back, login, n);
-        const bool tampered = sealedOk && gwcrypto::open(sh, sealed, strlen(login) + gwcrypto::OVERHEAD, back) < 0;
+        const bool tampered = sealedOk && sharecrypto::open(sh, sealed, strlen(login) + sharecrypto::OVERHEAD, back) < 0;
         Serial.printf("share agreed=%d sealed=%d opened=%d same=%d tamperRefused=%d\n", agreed, sealedOk,
                       n, same, tampered);
     } else if (line == "wififorget") {
         portal.forgetHome();
         Serial.println("OK");
-    } else if (line == "gwstate") {
-        Serial.printf("ask=%d gwkey=%d wifi=%d name=%s gateway=%s\n", boardLink.status().shareAsking, boardLink.status().gatewayKey,
-                      boardLink.status().wifi, boardLink.status().wifiName,
-                      boardLink.status().gateway);
     } else if (line == "link") {
         const ui::LinkStatus& s = boardLink.status();
         Serial.printf("{\"role\":%d,\"connected\":%d,\"boards\":%d,\"me\":%u,"

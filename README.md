@@ -8,7 +8,7 @@ A Magic: The Gathering life counter for ESP32 touchscreen boards.
 - Decks pasted from Moxfield, Archidekt, Mythic Tools and others, or imported from an Archidekt link
 - A web page for phones and tablets, served by the board (its own hotspot, or your home Wi-Fi)
 - Every token, emblem and game aid (about 930) on the board, browsed by kind, then colour, then name (printing to a label printer is planned)
-- Up to 6 boards linked over Bluetooth, as one table or one player per board
+- Up to 6 boards linked over Wi-Fi or Bluetooth, as one table or one player per board ([how](docs/WIFI.md))
 - Saves your game if the power is lost; low power mode, dimming and power off
 
 ## Install (no tools needed)

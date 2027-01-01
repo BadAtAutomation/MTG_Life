@@ -169,9 +169,9 @@ private:
     void drawLog();
     void drawGames();
     void drawDeckPick();
-    // `markDx` is where the gateway symbol goes, from x; a negative offset puts it to the
-    // left, and 0 leaves it out.
-    void drawBattery(LovyanGFX& g, int x, int y, int markDx = 58);
+    void drawBattery(LovyanGFX& g, int x, int y);
+    // A blue Wi-Fi mark while on Wi-Fi, and a green router while linked to a table.
+    void drawLinkMarks(int wifiX, int tableX, int y);
     void drawCenter();
     // True when one player is left and the result hasn't been recorded.
     bool awaitingResult() const {
@@ -351,7 +351,6 @@ private:
     int _webUpdatePercent = -1;  // a file from a phone is arriving
     bool _showList = false;       // Wi-Fi screen: list of networks, not the status
     bool _confirmForget = false;
-    bool _typingKey = false;  // the keyboard is taking a gateway key
     bool _typingName = false;     // keyboard: the network name, not its password
     String _typed, _chosen, _keyTitle;       // text so far; the network being set up
     int _keyPage = 0;             // 0 abc, 1 ABC, 2 numbers, 3 symbols

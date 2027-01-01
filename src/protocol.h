@@ -57,12 +57,13 @@ struct LinkStatus {
     const char* notice = "";  // why the last attempt failed
     bool wifi = false;        // the home Wi-Fi is up
     char wifiName[33] = "";
-    char gateway[28] = "";    // the gateway this Wi-Fi login came from, while on that network
     bool viaWifi = false;     // Client: the table link runs over Wi-Fi
     int wifiBoards = 0;       // Host: boards that joined over Wi-Fi
     bool shareAsking = false; // Host: a joined board asks for the Wi-Fi login; waiting for a yes
     uint16_t shareBoard = 0;  // ...which board
-    uint8_t gatewayKey = 0;   // 0 = none typed in, 1 = set, 2 = a gateway refused it
+
+    // Linked to a table right now: joined to a host, or hosting with a board joined.
+    bool atTable() const { return (role == Client && connected) || (role == Host && boards > 0); }
 };
 
 class LinkControls {
@@ -75,8 +76,6 @@ public:
     virtual void leave() = 0;  // stop hosting, searching or being joined
     // Client: passes a command to the host. False if it couldn't be sent.
     virtual bool send(const Command& c) = 0;
-    // The key shown on a gateway's setup page; empty clears it. False if it isn't a key.
-    virtual bool setGatewayKey(const char* typed) = 0;
     // Host: the answer to a joined board asking for the Wi-Fi login.
     virtual void answerShare(bool yes) = 0;
 };
@@ -89,10 +88,7 @@ namespace wire {
 constexpr uint8_t VERSION = 3;
 // WIFI_ASK (a board with no Wi-Fi to the host) carries its throwaway public key; WIFI_LOGIN
 // (the host's answer) carries the host's public key and the login sealed with what they share.
-// GATEWAY (a host on its gateway's network to joined boards) names the gateway and network:
-// the network name's length, the network name, then the gateway's name. Nothing secret.
-enum Message : uint8_t { HELLO = 1, COMMAND = 2, STATE = 3, DENIED = 4, WIFI_ASK = 5, WIFI_LOGIN = 6,
-                         GATEWAY = 7 };
+enum Message : uint8_t { HELLO = 1, COMMAND = 2, STATE = 3, DENIED = 4, WIFI_ASK = 5, WIFI_LOGIN = 6 };
 constexpr size_t WIFI_ASK_SIZE = 1 + 65;
 
 constexpr size_t HELLO_SIZE = 4;

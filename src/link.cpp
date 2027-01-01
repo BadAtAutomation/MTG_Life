@@ -7,7 +7,6 @@
 #include <lwip/sockets.h>
 #include <mdns.h>
 
-#include "gwcrypto.h"
 
 namespace net {
 namespace {
@@ -15,15 +14,10 @@ namespace {
 const char* const SERVICE_UUID = "7b1e0001-5c2a-4f6e-9a3d-4d54474c4946";
 const char* const TO_HOST_UUID = "7b1e0002-5c2a-4f6e-9a3d-4d54474c4946";
 const char* const TO_CLIENTS_UUID = "7b1e0003-5c2a-4f6e-9a3d-4d54474c4946";
-// A gateway hands out the home Wi-Fi login (see gateway/main.cpp).
-const char* const GATEWAY_UUID = "7b1e0010-5c2a-4f6e-9a3d-4d54474c4946";
 const char* const LOGIN_UUID = "7b1e0011-5c2a-4f6e-9a3d-4d54474c4946";
 
+constexpr uint32_t ASK_AFTER_MS = 20000;     // without Wi-Fi this long, a joined board asks for it
 constexpr uint32_t WIFI_FIRST_MS = 15000;    // Bluetooth hosts wait this long for Wi-Fi to find one
-constexpr uint32_t GATEWAY_LOOK_MS = 4000;
-constexpr uint32_t GATEWAY_EVERY_MS = 45000;
-constexpr uint32_t GATEWAY_RETRY_MS = 60000;
-constexpr uint32_t GATEWAY_ONLINE_MS = 300000;  // looking again while on Wi-Fi, if none is known
 constexpr uint32_t MDNS_EVERY_MS = 3000;
 constexpr uint32_t TCP_CONNECT_MS = 2500;
 
@@ -46,7 +40,6 @@ bool Link::begin() {
     snprintf(name, sizeof(name), "MTGL-%04X", _status.myId);
     if (!_queue || !NimBLEDevice::init(name)) return false;
     NimBLEDevice::setMTU(255);
-    NimBLEDevice::setSecurityAuth(false, false, true);  // for reading a gateway's login
     xTaskCreate(discoverTask, "mtgdisc", 6144, this, 1, nullptr);
 
     _server = NimBLEDevice::createServer();
@@ -61,14 +54,6 @@ bool Link::begin() {
 
     _prefs.begin("mtglink", false);
     _prefs.getBytes("members", _members, sizeof(_members));
-    _prefs.getString("gwname", _gwName, sizeof(_gwName));
-    _prefs.getString("gwssid", _gwSsid, sizeof(_gwSsid));
-    {
-        char key[gwcrypto::KEY_CHARS + 1];
-        const String saved = _prefs.getString("gwkey", "");
-        _gwHasKey = gwcrypto::normalize(saved.c_str(), key) && gwcrypto::derive(key, _gwSecret);
-        _status.gatewayKey = _gwHasKey ? 1 : 0;
-    }
     _savedView = _prefs.getInt("view", -1);
     _tracker.setView(_savedView);
     const int role = _prefs.getInt("role", ui::LinkStatus::Off);
@@ -108,6 +93,7 @@ void Link::join(uint16_t hostId) {
     if (_status.role != ui::LinkStatus::Searching) return;
     _status.role = ui::LinkStatus::Client;
     _status.hostId = hostId;
+    _wifiSeenMs = millis();
     _retryAtMs = millis();
     _bleAfterMs = millis() + WIFI_FIRST_MS;
     _status.connected = false;
@@ -215,16 +201,6 @@ void Link::onWrite(NimBLECharacteristic* c, NimBLEConnInfo& info) {
 }
 
 void Link::onResult(const NimBLEAdvertisedDevice* device) {
-    if (device->isAdvertisingService(NimBLEUUID(GATEWAY_UUID))) {
-        Event g{};
-        g.type = Event::Gateway;
-        g.address = *device->getAddress().getBase();
-        const std::string name = device->getName();
-        g.size = std::min<size_t>(name.size(), sizeof(_gwName) - 1);
-        memcpy(g.data, name.data(), g.size);
-        if (uxQueueSpacesAvailable(_queue) > 8) xQueueSend(_queue, &g, 0);
-        return;
-    }
     if (!device->isAdvertisingService(NimBLEUUID(SERVICE_UUID))) return;
     const std::string info = device->getManufacturerData();
     if (info.size() != 6 || info[2] != 'M') return;
@@ -248,7 +224,6 @@ Link::Change Link::handle() {
     // A limit keeps a busy radio from holding up touches.
     for (int i = 0; i < 16 && xQueueReceive(_queue, &e, 0) == pdTRUE; i++) process(e);
     const uint32_t now = millis();
-    gatewayTick(now);
     refreshStatus(now);
     if (_status.role == ui::LinkStatus::Host) hostTick(now);
     else clientTick(now);
@@ -260,10 +235,6 @@ Link::Change Link::handle() {
 }
 
 void Link::process(const Event& e) {
-    if (e.type == Event::Gateway) {
-        fetchLogin(e);
-        return;
-    }
     if (_status.role == ui::LinkStatus::Host) hostEvent(e);
     else clientEvent(e);
 }
@@ -382,8 +353,6 @@ void Link::hostTick(uint32_t now) {
         advertise(open);
     }
 
-    tellGateway(now);
-
     // Send on every change, and repeat now and then in case a packet was lost.
     uint8_t data[wire::STATE_SIZE];
     wire::encodeState(data, _tracker.shared());
@@ -393,34 +362,6 @@ void Link::hostTick(uint32_t now) {
     for (const Peer& peer : _peers) {
         if (peer.used && peer.accepted) sendState(peer, data);
     }
-}
-
-// A board that joined may have this network from somewhere other than the gateway
-// (shared from here, or typed in), and can't tell that it is the gateway's.
-void Link::tellGateway(uint32_t now) {
-    if (!_status.gateway[0] || static_cast<int32_t>(now - _nextTellMs) < 0) return;
-    _nextTellMs = now + 5000;
-    const size_t ssid = strlen(_gwSsid), name = strlen(_gwName);
-    uint8_t message[2 + sizeof(_gwSsid) + sizeof(_gwName)];
-    message[0] = wire::GATEWAY;
-    message[1] = static_cast<uint8_t>(ssid);
-    memcpy(message + 2, _gwSsid, ssid);
-    memcpy(message + 2 + ssid, _gwName, name);
-    for (const Peer& peer : _peers) {
-        if (peer.used && peer.accepted) send(peer.conn, message, 2 + ssid + name);
-    }
-}
-
-// Remembered only if this board is on that same network.
-void Link::hearGateway(const Event& e) {
-    if (e.size < 2 || !wifiUp()) return;
-    const size_t length = e.data[1];
-    char ssid[sizeof(_gwSsid)] = "", name[sizeof(_gwName)] = "";
-    if (length >= sizeof(ssid) || 2 + length > e.size) return;
-    memcpy(ssid, e.data + 2, length);
-    memcpy(name, e.data + 2 + length, std::min<size_t>(e.size - 2 - length, sizeof(name) - 1));
-    if (_home->homeName() != ssid) return;
-    if (strcmp(ssid, _gwSsid) || strcmp(name, _gwName)) rememberGateway(name, ssid);
 }
 
 // ---------------------------------------------------------------- sharing Wi-Fi
@@ -454,10 +395,10 @@ void Link::answerShare(bool yes) {
         Serial.println("Share: this board's own login is not available");
         return;
     }
-    uint8_t pub[gwcrypto::PUB_SIZE], secret[32];
-    const psa_key_id_t mine = gwcrypto::newPair(pub);
+    uint8_t pub[sharecrypto::PUB_SIZE], secret[32];
+    const psa_key_id_t mine = sharecrypto::newPair(pub);
     if (!mine) return;
-    const bool ok = gwcrypto::agree(mine, _sharePub, _sharePub, pub, secret);
+    const bool ok = sharecrypto::agree(mine, _sharePub, _sharePub, pub, secret);
     psa_destroy_key(mine);
     if (!ok) return;
     JsonDocument doc;
@@ -465,17 +406,17 @@ void Link::answerShare(bool yes) {
     doc["p"] = password;
     String text;
     serializeJson(doc, text);
-    uint8_t message[1 + gwcrypto::PUB_SIZE + 112 + gwcrypto::OVERHEAD];
+    uint8_t message[1 + sharecrypto::PUB_SIZE + 112 + sharecrypto::OVERHEAD];
     if (text.length() > 112) return;  // 32 + 63 characters and the JSON around them fit
     message[0] = wire::WIFI_LOGIN;
     memcpy(message + 1, pub, sizeof(pub));
-    if (!gwcrypto::seal(secret, reinterpret_cast<const uint8_t*>(text.c_str()), text.length(),
-                        message + 1 + gwcrypto::PUB_SIZE)) {
+    if (!sharecrypto::seal(secret, reinterpret_cast<const uint8_t*>(text.c_str()), text.length(),
+                        message + 1 + sharecrypto::PUB_SIZE)) {
         return;
     }
-    send(_shareConn, message, 1 + gwcrypto::PUB_SIZE + text.length() + gwcrypto::OVERHEAD);
+    send(_shareConn, message, 1 + sharecrypto::PUB_SIZE + text.length() + sharecrypto::OVERHEAD);
     Serial.printf("Share: sent the login (%u bytes), mtu %u\n",
-                  static_cast<unsigned>(1 + gwcrypto::PUB_SIZE + text.length() + gwcrypto::OVERHEAD),
+                  static_cast<unsigned>(1 + sharecrypto::PUB_SIZE + text.length() + sharecrypto::OVERHEAD),
                   static_cast<unsigned>(_server->getPeerMTU(_shareConn)));
 }
 
@@ -483,7 +424,7 @@ void Link::answerShare(bool yes) {
 void Link::askForWifi() {
     endShareAsk();
     uint8_t message[wire::WIFI_ASK_SIZE];
-    _askKey = gwcrypto::newPair(_askPub);
+    _askKey = sharecrypto::newPair(_askPub);
     if (!_askKey) return;
     message[0] = wire::WIFI_ASK;
     memcpy(message + 1, _askPub, sizeof(_askPub));
@@ -506,22 +447,22 @@ void Link::endShareAsk() {
 
 void Link::receiveShare(const Event& e) {
     Serial.printf("Share: answer of %u bytes, asking=%d\n", e.size, _askKey != 0);
-    if (!_askKey || e.size < 1 + gwcrypto::PUB_SIZE + gwcrypto::OVERHEAD + 2) return;
+    if (!_askKey || e.size < 1 + sharecrypto::PUB_SIZE + sharecrypto::OVERHEAD + 2) return;
     const uint8_t* hostPub = e.data + 1;
     uint8_t secret[32], text[130];
-    const size_t sealed = e.size - 1 - gwcrypto::PUB_SIZE;
-    if (sealed > sizeof(text) + gwcrypto::OVERHEAD ||
-        !gwcrypto::agree(_askKey, hostPub, _askPub, hostPub, secret)) {
+    const size_t sealed = e.size - 1 - sharecrypto::PUB_SIZE;
+    if (sealed > sizeof(text) + sharecrypto::OVERHEAD ||
+        !sharecrypto::agree(_askKey, hostPub, _askPub, hostPub, secret)) {
         return;
     }
-    const int size = gwcrypto::open(secret, e.data + 1 + gwcrypto::PUB_SIZE, sealed, text);
+    const int size = sharecrypto::open(secret, e.data + 1 + sharecrypto::PUB_SIZE, sealed, text);
     JsonDocument doc;
     if (size <= 0 || deserializeJson(doc, text, size) || !doc["s"].is<const char*>()) {
         Serial.println("Share: the answer would not open");
         return;
     }
     endShareAsk();
-    if (_home && _home->homeState() == ui::HomeNetwork::None &&
+    if (_home && _home->homeState() != ui::HomeNetwork::Connected &&
         _home->joinHome(doc["s"].as<const char*>(), doc["p"] | "")) {
         _status.notice = "Joining the host's Wi-Fi";
     }
@@ -554,11 +495,6 @@ void Link::clientEvent(const Event& e) {
     } else if (e.type == Event::Notified && e.size) {
         if (e.data[0] == wire::WIFI_LOGIN) {
             receiveShare(e);
-            return;
-        }
-        if (e.data[0] == wire::GATEWAY) {
-            _lastHeardMs = millis();
-            hearGateway(e);
             return;
         }
         if (e.data[0] == wire::DENIED) {
@@ -640,8 +576,13 @@ void Link::clientTick(uint32_t now) {
         return;
     }
     if (!_status.connected) _asked = false;
-    if (_status.connected && _toHost && !_viaWifi && !_asked && _home &&
-        _home->homeState() == ui::HomeNetwork::None) {
+    // Asks at once with no network saved, or when saved ones have stayed out of reach.
+    const ui::HomeNetwork::State home = _home ? _home->homeState() : ui::HomeNetwork::Connected;
+    if (home == ui::HomeNetwork::Connected) _wifiSeenMs = now;
+    const bool without = home == ui::HomeNetwork::None ||
+                         (home != ui::HomeNetwork::Connected && home != ui::HomeNetwork::Connecting &&
+                          now - _wifiSeenMs >= ASK_AFTER_MS);
+    if (_status.connected && _toHost && !_viaWifi && !_asked && without) {
         _asked = true;  // one ask per connection; the host decides
         askForWifi();
     }
@@ -880,120 +821,20 @@ void Link::discoverTask(void* self) {
     }
 }
 
-// ---------------------------------------------------------------- gateway
-
-// Without Wi-Fi, now and then listen for a few seconds for a gateway.
-void Link::gatewayTick(uint32_t now) {
-    if (!_home || !_status.available || !_gwHasKey) return;
-    const ui::HomeNetwork::State state = _home->homeState();
-    if (state == ui::HomeNetwork::Connecting) return;
-    // On Wi-Fi already, only look to learn whether a gateway is here, and only once.
-    if (state == ui::HomeNetwork::Connected && _gwSsid[0]) return;
-    if (_status.role == ui::LinkStatus::Client || _status.role == ui::LinkStatus::Searching) return;
-    if (static_cast<int32_t>(now - _nextGatewayMs) < 0) return;
-    _nextGatewayMs = now + (state == ui::HomeNetwork::Connected ? GATEWAY_ONLINE_MS : GATEWAY_EVERY_MS);
-    NimBLEScan* scan = NimBLEDevice::getScan();
-    if (scan->isScanning()) return;
-    scan->setScanCallbacks(this, true);
-    scan->setActiveScan(true);
-    scan->setInterval(100);
-    scan->setWindow(60);
-    scan->setMaxResults(0);
-    const bool ok = scan->start(GATEWAY_LOOK_MS, false, true);
-    Serial.printf("Gateway: looking (%d), wifi state %d\n", ok, static_cast<int>(state));
-}
-
-// Reads the home Wi-Fi login from a gateway (sealed with its key) and joins it.
-void Link::fetchLogin(const Event& gateway) {
-    if (!_home || _home->homeState() == ui::HomeNetwork::Connecting) return;
-    if (!_gwHasKey) return;  // without the key a login can't be read, so don't even connect
-    if (wifiUp() && _gwSsid[0]) return;
-    if (static_cast<int32_t>(millis() - _nextFetchMs) < 0) return;
-    char name[sizeof(_gwName)] = "";
-    memcpy(name, gateway.data, std::min<size_t>(gateway.size, sizeof(name) - 1));
-    _nextFetchMs = millis() + GATEWAY_RETRY_MS;
-    NimBLEDevice::getScan()->stop();
-    if (!_gwClient) {
-        _gwClient = NimBLEDevice::createClient();
-        _gwClient->setConnectTimeout(CONNECT_TIMEOUT_MS);
-    }
-    bool joined = false;
-    if (_gwClient->connect(NimBLEAddress(gateway.address))) {
-        NimBLERemoteService* service = _gwClient->getService(GATEWAY_UUID);
-        NimBLERemoteCharacteristic* login =
-            service ? service->getCharacteristic(LOGIN_UUID) : nullptr;
-        if (login) {
-            const NimBLEAttValue value = login->readValue();
-            // Sealed with the gateway's key: anything that doesn't open with ours is ignored.
-            uint8_t text[200];
-            const int size = value.size() > sizeof(text) + gwcrypto::OVERHEAD
-                                 ? -1
-                                 : gwcrypto::open(_gwSecret, value.data(), value.size(), text);
-            if (size < 0 && value.size()) {
-                if (_status.gatewayKey != 2) changed(Redraw);
-                _status.gatewayKey = 2;
-            }
-            JsonDocument doc;
-            if (size > 0 && !deserializeJson(doc, text, size) && doc["s"].is<const char*>()) {
-                if (_status.gatewayKey != 1) changed(Redraw);
-                _status.gatewayKey = 1;
-                const char* ssid = doc["s"].as<const char*>();
-                if (wifiUp()) {
-                    // Already online: just learn whether this is the gateway's network.
-                    if (_home->homeName() == ssid) rememberGateway(name, ssid);
-                } else if (_home->joinHome(ssid, doc["p"] | "")) {
-                    joined = true;
-                    rememberGateway(name, ssid);
-                }
-            }
-        }
-    }
-    if (_gwClient->isConnected()) _gwClient->disconnect();
-    Serial.println(joined ? "Gateway: joining its network" : "Gateway: no login received");
-    if (_status.role == ui::LinkStatus::Client || _status.role == ui::LinkStatus::Searching) startScan();
-}
-
-bool Link::setGatewayKey(const char* typed) {
-    char key[gwcrypto::KEY_CHARS + 1];
-    if (!typed || !*typed) {
-        _gwHasKey = false;
-        _prefs.putString("gwkey", "");
-    } else {
-        if (!gwcrypto::normalize(typed, key) || !gwcrypto::derive(key, _gwSecret)) return false;
-        _gwHasKey = true;
-        _prefs.putString("gwkey", key);
-    }
-    _status.gatewayKey = _gwHasKey ? 1 : 0;
-    _nextFetchMs = 0;  // try a gateway straight away
-    _nextGatewayMs = 0;
-    changed(Redraw);
-    return true;
-}
-
-void Link::rememberGateway(const char* name, const char* ssid) {
-    snprintf(_gwName, sizeof(_gwName), "%s", name[0] ? name : "Gateway");
-    snprintf(_gwSsid, sizeof(_gwSsid), "%s", ssid);
-    _prefs.putString("gwname", _gwName);
-    _prefs.putString("gwssid", _gwSsid);
-    _nextStatusMs = 0;
-}
-
-// What the screens show about Wi-Fi and the gateway.
+// What the screens show about Wi-Fi.
 void Link::refreshStatus(uint32_t now) {
     if (static_cast<int32_t>(now - _nextStatusMs) < 0) return;
     _nextStatusMs = now + 1000;
     const bool up = wifiUp();
     const String name = up ? _home->homeName() : String("");
-    const bool onGateway = up && _gwSsid[0] && name == _gwSsid;
     int wifiBoards = 0;
     for (const Peer& peer : _peers) wifiBoards += peer.used && peer.accepted && isWifi(peer.conn);
     const bool same = up == _status.wifi && name == _status.wifiName &&
-                      onGateway == (_status.gateway[0] != 0) && _viaWifi == _status.viaWifi &&
+                      _viaWifi == _status.viaWifi &&
                       wifiBoards == _status.wifiBoards;
     if (same) return;
     _status.wifi = up;
     snprintf(_status.wifiName, sizeof(_status.wifiName), "%s", name.c_str());
-    snprintf(_status.gateway, sizeof(_status.gateway), "%s", onGateway ? _gwName : "");
     _status.viaWifi = _viaWifi;
     _status.wifiBoards = wifiBoards;
     changed(Redraw);

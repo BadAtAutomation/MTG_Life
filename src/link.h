@@ -7,9 +7,9 @@
 #include <Preferences.h>
 #include <WiFi.h>
 
-#include "gwcrypto.h"
 #include "homenet.h"
 #include "protocol.h"
+#include "sharecrypto.h"
 #include "ui.h"
 
 namespace net {
@@ -22,8 +22,8 @@ class Link : public ui::LinkControls,
 public:
     explicit Link(ui::Tracker& tracker) : _tracker(tracker) {}
 
-    // The home Wi-Fi. When it is up, tables are hosted and joined over it first,
-    // and a gateway nearby can hand over its login. Optional.
+    // The home Wi-Fi. When it is up, tables are hosted and joined over it first.
+    // Optional.
     void setHomeNetwork(ui::HomeNetwork* home) { _home = home; }
 
     // Starts Bluetooth and goes back to hosting or joining as before.
@@ -43,7 +43,6 @@ public:
     void join(uint16_t hostId) override;
     void leave() override;
     bool send(const ui::Command& c) override;
-    bool setGatewayKey(const char* typed) override;
     void answerShare(bool yes) override;
 #ifdef UI_DEBUG
     void debugShare() {
@@ -57,7 +56,7 @@ public:
 
 private:
     struct Event {
-        enum Type : uint8_t { PeerIn, PeerOut, Written, Found, HostLost, Notified, Gateway } type;
+        enum Type : uint8_t { PeerIn, PeerOut, Written, Found, HostLost, Notified } type;
         uint16_t conn;
         uint16_t tableId;
         bool open;  // Found: accepting new boards
@@ -113,8 +112,6 @@ private:
     void dropTcp();
     bool linked() const { return _toHost || _viaWifi; }
     static void discoverTask(void* self);
-    void gatewayTick(uint32_t now);
-    void fetchLogin(const Event& gateway);
     void stopRadio();
     bool isMember(uint16_t boardId) const;
     void remember(uint16_t boardId);
@@ -139,17 +136,8 @@ private:
     uint8_t _clientRxSize = 0;
     uint32_t _bleAfterMs = 0;  // client: Bluetooth hosts wait while Wi-Fi gets the first go
     volatile bool _discover = false;
-    NimBLEClient* _gwClient = nullptr;
-    uint32_t _nextGatewayMs = 0;  // next Bluetooth look for a gateway
-    char _gwName[28] = "";  // the gateway that gave this board its Wi-Fi login
-    char _gwSsid[33] = "";  // ...and the network it was for
     uint32_t _nextStatusMs = 0;
     void refreshStatus(uint32_t now);
-    void rememberGateway(const char* name, const char* ssid);
-    // Passing on to joined boards which network the gateway gave.
-    void tellGateway(uint32_t now);
-    void hearGateway(const Event& e);
-    uint32_t _nextTellMs = 0;
     // Sharing the host's Wi-Fi with a board that has none.
     void askForWifi();
     void offerShare(const Peer& peer, const uint8_t* pub);
@@ -160,12 +148,10 @@ private:
     uint8_t _askPub[65] = {};
     uint32_t _askAtMs = 0;
     bool _asked = false;
+    uint32_t _wifiSeenMs = 0;       // when Wi-Fi was last up, or joining began
     uint16_t _shareConn = 0;        // host: who is asking
     uint8_t _sharePub[65] = {};
     uint32_t _shareAtMs = 0;
-    uint8_t _gwSecret[32] = {};   // what the gateway key stands for
-    bool _gwHasKey = false;
-    uint32_t _nextFetchMs = 0;    // no new attempt to read a gateway before this
     ui::LinkStatus _status;
     Preferences _prefs;
     QueueHandle_t _queue = nullptr;

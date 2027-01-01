@@ -990,16 +990,12 @@ void Tracker::drawLink() {
     };
     const LinkStatus* s = _link ? &_link->status() : nullptr;
     char text[48];
-    // Which gateway and Wi-Fi this board is on.
-    const auto gatewayLine = [&](int y) {
+    const auto wifiLine = [&](int y) {
         if (!s) return;
-        char info[64];
-        if (s->gateway[0]) {
-            snprintf(info, sizeof(info), "Gateway: %s", s->gateway);
-            line(info, y, 0x50D060u);
-        } else if (s->wifi) {
-            snprintf(info, sizeof(info), "Wi-Fi: %s (no gateway)", s->wifiName);
-            line(info, y, 0xA0A0A0u);
+        if (s->wifi) {
+            char info[48];
+            snprintf(info, sizeof(info), "Wi-Fi: %s", s->wifiName);
+            line(info, y, 0x3A9BFFu);
         } else {
             line("No Wi-Fi: tables link by Bluetooth", y, 0xA0A0A0u);
         }
@@ -1010,7 +1006,7 @@ void Tracker::drawLink() {
         snprintf(text, sizeof(text), "This board is %04X", s->myId);
         line(text, 46, 0xA0A0A0u);
         line(s->notice, 64, RED);
-        gatewayLine(184);
+        wifiLine(184);
     } else if (s->role == LinkStatus::Searching) {
         line(s->foundCount ? "Tap the table to join" : "Looking for tables...", 42, YELLOW, true);
         line("The host must have this screen open", 56, 0xA0A0A0u);
@@ -1024,14 +1020,14 @@ void Tracker::drawLink() {
         }
         line(text, 70, WHITE, true);
         line("New boards can join while this is open", 90, 0xA0A0A0u);
-        gatewayLine(106);
+        wifiLine(106);
     } else {
         snprintf(text, sizeof(text), "Joined TABLE %04X", s->hostId);
         line(text, 46, YELLOW, true);
         snprintf(text, sizeof(text), s->viaWifi ? "Connected by Wi-Fi" : "Connected by Bluetooth");
         line(s->connected ? text : "Connecting...", 70, s->connected ? WHITE : RED, true);
         line("This board shows the host's game", 90, 0xA0A0A0u);
-        gatewayLine(106);
+        wifiLine(106);
     }
 
     LinkButton buttons[MAX_LINK_BUTTONS];
@@ -1111,7 +1107,7 @@ void Tracker::draw() {
 // ---------------------------------------------------------------- top bar
 
 static const char* const TAB_LABELS[5] = {"MODE", "LINK", "LOG", "GAMES", "SETTINGS"};
-static constexpr int TAB_X[6] = {0, 46, 88, 124, 174, 244};
+static constexpr int TAB_X[6] = {0, 42, 78, 110, 162, 228};
 
 bool Tracker::hasTopBar() const {
     switch (_screen) {
@@ -1173,7 +1169,8 @@ void Tracker::drawTopBar() {
         const char* label = i == 0 && _inGame ? "GAME" : TAB_LABELS[i];
         _frame.drawString(label, TAB_X[i] + 1 + w / 2, 12);
     }
-    drawBattery(_frame, 246, 5, 56);
+    drawBattery(_frame, 226, 5);
+    drawLinkMarks(284, 302, 5);
 }
 
 // ---------------------------------------------------------------- pick first
@@ -1224,7 +1221,10 @@ void Tracker::drawSetup() {
         }
     }
 
-    if (!mode) drawBattery(_frame, 2, 1, SCREEN_W - 22);  // the top bar shows it on the mode screen
+    if (!mode) {  // the top bar shows these on the mode screen
+        drawBattery(_frame, 2, 1);
+        drawLinkMarks(SCREEN_W - 42, SCREEN_W - 22, 1);
+    }
     _frame.setTextDatum(lgfx::middle_center);
 
     Choice choices[MAX_CHOICES];

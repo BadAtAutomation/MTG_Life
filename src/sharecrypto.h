@@ -1,70 +1,17 @@
 #pragma once
-// How a gateway keeps the home Wi-Fi login to itself. The gateway has a key that its owner
-// types into each tracker once. The login goes out over Bluetooth sealed with that key, so
-// a device without the key sees only noise, and a fake gateway that doesn't know the key
-// can't hand a tracker a login either. Shared by the tracker and the gateway.
+// Sharing the Wi-Fi login between two trackers: it crosses Bluetooth sealed with a secret
+// that only the host and the asking board have, so anyone listening in learns nothing.
 #include <Arduino.h>
 #include <esp_random.h>
 #include <psa/crypto.h>
 
-namespace gwcrypto {
+namespace sharecrypto {
 
-constexpr size_t KEY_CHARS = 10;        // as typed: ABCDE-FGHJK
 constexpr size_t IV_SIZE = 12;
 constexpr size_t TAG_SIZE = 16;
 constexpr size_t OVERHEAD = IV_SIZE + TAG_SIZE;
-constexpr int ROUNDS = 4000;            // slows down anyone trying keys one by one
-
-// Letters and digits that can't be mistaken for each other.
-constexpr char ALPHABET[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-// Upper case, without dashes or spaces. Returns false unless it is a well-formed key.
-inline bool normalize(const char* typed, char out[KEY_CHARS + 1]) {
-    size_t n = 0;
-    for (; typed && *typed; typed++) {
-        char c = *typed;
-        if (c == '-' || c == ' ') continue;
-        if (c >= 'a' && c <= 'z') c -= 32;
-        if (!strchr(ALPHABET, c) || n >= KEY_CHARS) return false;
-        out[n++] = c;
-    }
-    out[n] = 0;
-    return n == KEY_CHARS;
-}
-
-inline void makeKey(char out[KEY_CHARS + 1]) {
-    for (size_t i = 0; i < KEY_CHARS; i++) out[i] = ALPHABET[esp_random() % 32];
-    out[KEY_CHARS] = 0;
-}
-
-// "ABCDE-FGHJK"
-inline String show(const char* key) {
-    String s = String(key).substring(0, 5);
-    s += '-';
-    s += String(key).substring(5);
-    return s;
-}
 
 namespace detail {
-
-// HMAC-SHA-256, built on the hash so it needs no key objects.
-inline bool hmac(const uint8_t* key, size_t keySize, const uint8_t* a, size_t aSize,
-                 const uint8_t* b, size_t bSize, uint8_t out[32]) {
-    uint8_t pad[64 + 128 + 8];
-    uint8_t block[64] = {};
-    memcpy(block, key, keySize);  // keys here are never longer than a block
-    uint8_t inner[32];
-    size_t n = 0;
-    for (int i = 0; i < 64; i++) pad[i] = block[i] ^ 0x36;
-    memcpy(pad + 64, a, aSize);
-    memcpy(pad + 64 + aSize, b, bSize);
-    if (psa_hash_compute(PSA_ALG_SHA_256, pad, 64 + aSize + bSize, inner, 32, &n) != PSA_SUCCESS) {
-        return false;
-    }
-    for (int i = 0; i < 64; i++) pad[i] = block[i] ^ 0x5c;
-    memcpy(pad + 64, inner, 32);
-    return psa_hash_compute(PSA_ALG_SHA_256, pad, 96, out, 32, &n) == PSA_SUCCESS;
-}
 
 // An AES-256 key object for the secret, for one operation.
 inline psa_key_id_t aesKey(const uint8_t secret[32], psa_key_usage_t usage) {
@@ -79,23 +26,6 @@ inline psa_key_id_t aesKey(const uint8_t secret[32], psa_key_usage_t usage) {
 }
 
 }  // namespace detail
-
-// The 32-byte secret the key stands for (PBKDF2-HMAC-SHA-256). Takes a moment, so do it once.
-inline bool derive(const char* key, uint8_t out[32]) {
-    if (psa_crypto_init() != PSA_SUCCESS) return false;
-    static const uint8_t salt[] = "mtg-life-gateway-v1\0\0\0\1";  // salt, then block number 1
-    const uint8_t* k = reinterpret_cast<const uint8_t*>(key);
-    const size_t keySize = strlen(key);
-    if (keySize > 64) return false;
-    uint8_t u[32];
-    if (!detail::hmac(k, keySize, salt, sizeof(salt) - 1, nullptr, 0, u)) return false;
-    memcpy(out, u, 32);
-    for (int i = 1; i < ROUNDS; i++) {
-        if (!detail::hmac(k, keySize, u, 32, nullptr, 0, u)) return false;
-        for (int j = 0; j < 32; j++) out[j] ^= u[j];
-    }
-    return true;
-}
 
 // iv + encrypted text + tag. `out` must hold size + OVERHEAD bytes.
 inline bool seal(const uint8_t secret[32], const uint8_t* text, size_t size, uint8_t* out) {
@@ -165,4 +95,4 @@ inline bool agree(psa_key_id_t mine, const uint8_t peer[PUB_SIZE], const uint8_t
            PSA_SUCCESS;
 }
 
-}  // namespace gwcrypto
+}  // namespace sharecrypto

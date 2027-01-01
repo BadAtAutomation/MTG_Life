@@ -60,17 +60,26 @@ void Tracker::clockWasSet() {
 
 // ---------------------------------------------------------------- battery
 
-void Tracker::drawBattery(LovyanGFX& g, int x, int y, int markDx) {
-    // A small router: shown while this board is on the network its gateway gave it.
-    if (markDx && _link && _link->status().gateway[0]) {
-        const int gx = x + markDx;
-        g.fillRect(gx, y, 18, 16, BLACK);
-        g.fillRect(gx + 1, y + 8, 14, 6, 0x50D060u);
-        g.fillRect(gx + 3, y + 3, 2, 5, 0x50D060u);
-        g.fillRect(gx + 11, y + 3, 2, 5, 0x50D060u);
-        g.fillRect(gx + 3, y + 10, 2, 2, BLACK);
-        g.fillRect(gx + 7, y + 10, 2, 2, BLACK);
+void Tracker::drawLinkMarks(int wifiX, int tableX, int y) {
+    if (!_link) return;
+    const LinkStatus& s = _link->status();
+    if (s.wifi) {
+        const int cx = wifiX + 9, cy = y + 13;
+        _frame.fillCircle(cx, cy - 1, 2, 0x3A9BFFu);
+        _frame.fillArc(cx, cy, 5, 6, 225, 315, 0x3A9BFFu);
+        _frame.fillArc(cx, cy, 9, 10, 225, 315, 0x3A9BFFu);
     }
+    if (s.atTable()) {
+        _frame.fillRect(tableX, y, 18, 16, BLACK);
+        _frame.fillRect(tableX + 1, y + 8, 14, 6, 0x50D060u);
+        _frame.fillRect(tableX + 3, y + 3, 2, 5, 0x50D060u);
+        _frame.fillRect(tableX + 11, y + 3, 2, 5, 0x50D060u);
+        _frame.fillRect(tableX + 3, y + 10, 2, 2, BLACK);
+        _frame.fillRect(tableX + 7, y + 10, 2, 2, BLACK);
+    }
+}
+
+void Tracker::drawBattery(LovyanGFX& g, int x, int y) {
     if (_batteryPercent < 0) return;
     const bool low = _batteryPercent <= 15 && !_usb;
     const uint32_t color = low ? RED : WHITE;
