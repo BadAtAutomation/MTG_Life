@@ -10,6 +10,10 @@ enum Item { Brightness, DimAfter, DimTo, AutoOff, LowPower, TurnTimer, TurnOn, I
 
 constexpr int CHOICES = 5;  // most choices any setting has
 
+// What turns the board on. The values of TurnOn.
+constexpr uint32_t WAKE_TAPS = 1;
+constexpr uint32_t WAKE_BUTTON = 2;
+
 struct Option {
     const char* title;
     int count;
@@ -29,7 +33,7 @@ inline const Option& option(int item) {
         {"LOW POWER MODE", 2, 0, {"OFF", "ON"}, {0, 1}},
         {"TURN TIMER", 5, 0, {"OFF", "1 MIN", "2 MIN", "3 MIN", "5 MIN"},
          {0, 60000, 120000, 180000, 300000}},
-        {"TURN ON WITH", 2, 0, {"3 TAPS", "BOOT BUTTON"}, {0, 1}},
+        {"TURN ON WITH", 3, 0, {"3 TAPS", "BOOT BUTTON", "EITHER"}, {WAKE_TAPS, WAKE_BUTTON, WAKE_TAPS | WAKE_BUTTON}},
     };
     return OPTIONS[item >= 0 && item < ITEM_COUNT ? item : 0];
 }
@@ -60,8 +64,9 @@ struct Settings {
 
     bool lowPower() const { return value(LowPower) != 0; }
 
-    // Off, the screen ignores touches and only the BOOT button turns the board on.
-    bool wakeByButton() const { return value(TurnOn) != 0; }
+    // What turns the board on when it is off: one of these, or both.
+    bool wakeByTaps() const { return value(TurnOn) & WAKE_TAPS; }
+    bool wakeByButton() const { return value(TurnOn) & WAKE_BUTTON; }
 
     // What the screen actually uses.
     uint32_t brightness() const {

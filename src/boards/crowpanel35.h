@@ -15,6 +15,7 @@ constexpr gpio_num_t PIN_AMP_OFF = GPIO_NUM_NC;  // the amplifier is always on
 constexpr gpio_num_t PIN_TOUCH_INT = GPIO_NUM_36;  // low while touched
 constexpr gpio_num_t PIN_TOUCH_RESET = GPIO_NUM_NC;
 constexpr gpio_num_t PIN_BOOT_BUTTON = GPIO_NUM_0;  // low while pressed
+constexpr int BOOT_BUTTON_RTC = 11;  // GPIO0 is RTC_GPIO11
 constexpr gpio_num_t PIN_BACKLIGHT = GPIO_NUM_27;
 // Held high while asleep. Left low, the touch chip stays selected, and stray signals
 // can switch off the interrupt that the taps to wake the board arrive on.

@@ -413,7 +413,12 @@ static void settingsChecks() {
     CHECK(c.dimAfterMs() == 120000);
     CHECK(c.autoOffMs() == 1800000);
     CHECK(!c.lowPower());
-    CHECK(!c.wakeByButton());  // taps turn the board on unless changed
+    CHECK(c.wakeByTaps() && !c.wakeByButton());  // taps turn the board on unless changed
+    c.next(TurnOn);
+    CHECK(!c.wakeByTaps() && c.wakeByButton());
+    c.next(TurnOn);
+    CHECK(c.wakeByTaps() && c.wakeByButton());
+    c.next(TurnOn);
 
     // Each setting cycles through its choices and back to the start.
     for (int item = 0; item < ITEM_COUNT; item++) {

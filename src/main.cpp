@@ -306,6 +306,15 @@ static void handleSerial() {
         const bool tampered = sealedOk && sharecrypto::open(sh, sealed, strlen(login) + sharecrypto::OVERHEAD, back) < 0;
         Serial.printf("share agreed=%d sealed=%d opened=%d same=%d tamperRefused=%d\n", agreed, sealedOk,
                       n, same, tampered);
+    } else if (line == "ota" || line == "otainstall" || line == "heap") {
+        // "ota" starts an update check; both report the result and the free memory.
+        if (line == "ota") updater.check();
+        if (line == "otainstall") updater.install();
+        Serial.printf("ota=%d '%s' newest='%s' internal free=%u largest=%u lowest=%u\n",
+                      static_cast<int>(updater.state()), updater.message(), updater.newest(),
+                      static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)),
+                      static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)),
+                      static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL)));
     } else if (line == "wififorget") {
         portal.forgetHome();
         Serial.println("OK");
@@ -430,9 +439,9 @@ static void powerOff() {
     Serial.println("SLEEPING");
     Serial.flush();
     delay(100);
-    power::deepSleep(tracker.config().wakeByButton(), testWakeSeconds);
+    power::deepSleep(tracker.config().wakeByTaps(), tracker.config().wakeByButton(), testWakeSeconds);
 #else
-    power::deepSleep(tracker.config().wakeByButton());
+    power::deepSleep(tracker.config().wakeByTaps(), tracker.config().wakeByButton());
 #endif
 }
 

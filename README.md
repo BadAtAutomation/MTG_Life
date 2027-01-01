@@ -66,7 +66,7 @@ To add a board you need an ESP32 or ESP32-S3 with PSRAM and a touchscreen: copy 
 
 - Tap the left or right half of a player's area to change life by 1; hold to change faster.
 - Swipe up from a player's black bar for poison, commander damage, tax, partner, turn and deck.
-- The round button in the middle opens the menu. Power off from there, and turn the board back on with three quick taps. To have it ignore the screen while off, set **TURN ON WITH** to **BOOT BUTTON** in Settings, then press BOOT to turn it on.
+- The round button in the middle opens the menu. Power off from there, and turn the board back on with three quick taps. **TURN ON WITH** in Settings changes this: **BOOT BUTTON** ignores the screen while off, and **EITHER** accepts three taps or the BOOT button.
 - Open **LINK**, then **PHONES** (from the menu, or the start screen). Scan the QR code to join the board's Wi-Fi, then open `192.168.4.1`. **Home Wi-Fi** there lets the board join your network too; it remembers up to 5.
 
 Anyone on a Wi-Fi network the board has joined can open its page and change the game, so use it on networks you trust. The board's hotspot password is made up per board.
