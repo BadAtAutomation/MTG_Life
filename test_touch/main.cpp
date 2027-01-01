@@ -1,7 +1,7 @@
 // Touch test: tap the targets and draw. Dots should appear under your finger.
 #include <Arduino.h>
 
-#include "../src/display.h"
+#include "../src/board.h"
 
 static Display lcd;
 
@@ -38,6 +38,10 @@ void setup() {
     lcd.init();
     lcd.setRotation(1);  // landscape, 320x240
     lcd.setBrightness(200);
+    if (board::CALIBRATE_TOUCH) {
+        uint16_t data[8];
+        lcd.calibrateTouch(data, TFT_YELLOW, TFT_BLACK, 24);
+    }
     drawScreen();
     Serial.printf("Touch test ready, touch driver %s\n", lcd.touch() ? "set up" : "missing");
 }

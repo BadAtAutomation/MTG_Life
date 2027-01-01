@@ -22,14 +22,18 @@ jobs:
       - name: Put the release number into the firmware
         if: startsWith(github.ref, 'refs/tags/')
         run: sed -i "s/FIRMWARE_VERSION=\"[^\"]*\"/FIRMWARE_VERSION=\"${GITHUB_REF_NAME#v}\"/" platformio.ini
-      - name: Build
-        run: pio run -e esp32s3
-      - name: Join into one installable file
-        run: python tools/make_image.py site/firmware/mtg-life.bin
-      - name: Sign the program alone, for updates over Wi-Fi
+      - name: Build every board
+        run: pio run
+      - name: Join each into one installable file
+        run: |
+          PIO_ENV=es3c28p python tools/make_image.py site/firmware/mtg-life.bin
+          PIO_ENV=crowpanel35 python tools/make_image.py site/firmware/mtg-life-crowpanel35.bin
+      - name: Sign each program alone, for updates over Wi-Fi
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-        run: python tools/sign_update.py - .pio/build/esp32s3/firmware.bin site/firmware/mtg-life-app.bin
+        run: |
+          python tools/sign_update.py - .pio/build/es3c28p/firmware.bin site/firmware/mtg-life-app.bin
+          python tools/sign_update.py - .pio/build/crowpanel35/firmware.bin site/firmware/mtg-life-app-crowpanel35.bin
       - name: Assemble the install page
         run: cp docs/index.html docs/manifest.json site/
       - uses: actions/upload-pages-artifact@v3
@@ -42,6 +46,8 @@ jobs:
           files: |
             site/firmware/mtg-life.bin
             site/firmware/mtg-life-app.bin
+            site/firmware/mtg-life-crowpanel35.bin
+            site/firmware/mtg-life-app-crowpanel35.bin
 
   deploy:
     needs: build

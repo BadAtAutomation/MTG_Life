@@ -89,7 +89,10 @@ namespace wire {
 constexpr uint8_t VERSION = 3;
 // WIFI_ASK (a board with no Wi-Fi to the host) carries its throwaway public key; WIFI_LOGIN
 // (the host's answer) carries the host's public key and the login sealed with what they share.
-enum Message : uint8_t { HELLO = 1, COMMAND = 2, STATE = 3, DENIED = 4, WIFI_ASK = 5, WIFI_LOGIN = 6 };
+// GATEWAY (a host on its gateway's network to joined boards) names the gateway and network:
+// the network name's length, the network name, then the gateway's name. Nothing secret.
+enum Message : uint8_t { HELLO = 1, COMMAND = 2, STATE = 3, DENIED = 4, WIFI_ASK = 5, WIFI_LOGIN = 6,
+                         GATEWAY = 7 };
 constexpr size_t WIFI_ASK_SIZE = 1 + 65;
 
 constexpr size_t HELLO_SIZE = 4;

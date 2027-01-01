@@ -30,4 +30,5 @@ A board with no Wi-Fi can get it from the table it joins. When it connects over 
 
 - The login travels sealed with a key the two boards agree on just for that exchange, so someone listening in sees nothing. A person at the host has to approve each board.
 - Only boards that have no Wi-Fi saved ask, and only once per connection. Unanswered questions disappear after a minute.
+- A host on its gateway's network also tells joined boards the gateway's name (never the key), so a board on that same network shows the gateway and its router mark too.
 - This works for strangers' trackers in a public place: nothing is typed anywhere and no key is needed, but the host's owner decides who gets their Wi-Fi. Use a guest network if you share it with people you don't know.

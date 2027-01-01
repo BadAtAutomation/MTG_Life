@@ -1,6 +1,6 @@
 # MTG Life Tracker
 
-A Magic: The Gathering life counter for ESP32-S3 touchscreen boards.
+A Magic: The Gathering life counter for ESP32 touchscreen boards.
 
 - Commander, Standard, Brawl, Oathbreaker, Two-Headed Giant and a solo tracker
 - Life, poison, commander damage, commander tax and partner commanders
@@ -25,18 +25,28 @@ Step-by-step instructions and fixes for common problems: [docs/INSTALL.md](docs/
 
 ```
 pip install esptool
-esptool.py --chip esp32s3 -p <PORT> -b 460800 read_flash 0x0 0x1000000 original.bin
+esptool.py -p <PORT> -b 460800 read_flash 0x0 ALL original.bin
 ```
 
-To go back later: `esptool.py --chip esp32s3 -p <PORT> write_flash 0x0 original.bin`
+To go back later: `esptool.py -p <PORT> write_flash 0x0 original.bin`
 
 ## Supported hardware
 
-Tested on the ES3C28P board (ESP32-S3, 16 MB flash, 8 MB PSRAM, 2.8" ILI9341 320x240 screen, FT6336 touch). The pins are in `src/display.h`. Other boards need those changed, and the project built from source.
+| Board | Chip and screen | Build name |
+| --- | --- | --- |
+| ES3C28P | ESP32-S3, 16 MB flash, 2.8" 320x240, capacitive touch | `es3c28p` |
+| Elecrow CrowPanel 3.5" (DIS05035H) V2.2 | ESP32-WROVER-B, 8 MB flash, 3.5" 480x320, resistive touch | `crowpanel35` |
+
+Both run the same code; each has a settings file in [src/boards/](src/boards/). On the CrowPanel:
+
+- The interface is enlarged to 427x320, with a narrow black bar at each side.
+- The first start asks you to tap four arrows to set up the touch screen. Hold the screen while it starts to do that again.
+- There is no battery percentage, because the board does not connect the battery to the processor.
+- V2.0 and older wire the touch chip differently and need the pins in `src/boards/crowpanel35.h` changed.
 
 ### Boards that should work
 
-Only the ES3C28P has been tested. These are the same board under other names, or use the same chips:
+These are the same board under other names, or use the same chips:
 
 | Board | Notes |
 | --- | --- |
@@ -50,7 +60,7 @@ Boards that look similar but will **not** work without code changes:
 - [Waveshare ESP32-S3-Touch-LCD-2.8](https://docs.waveshare.com/ESP32-S3-Touch-LCD-2.8): same size, but an ST7789 screen with a CST328 or CST3530 touch chip and different pins.
 - [Waveshare ESP32-S3-Touch-LCD-2.8C](https://www.waveshare.com/product/iot-communication/esp32-s3-touch-lcd-2.8c.htm): 480x480 screen with a GT911 touch chip.
 
-To use another board you need an ESP32-S3 with 16 MB flash and PSRAM, a touchscreen, and the screen, touch and backlight pins set in `src/display.h`. Screen layouts are written for 320x240.
+To add a board you need an ESP32 or ESP32-S3 with PSRAM and a touchscreen: copy a file in `src/boards/`, add it to `src/board.h`, `platformio.ini`, `tools/make_image.py` and the release workflow. Screen layouts are written for 320x240 and enlarged to fit bigger screens.
 
 ## Using it
 
@@ -66,15 +76,16 @@ Anyone on a Wi-Fi network the board has joined can open its page and change the 
 Needs [PlatformIO](https://platformio.org/).
 
 ```
-pio run                      # build
-pio run -t upload            # build and write to the connected board
-pio run -t upload --upload-port COM5   # when several boards are plugged in
-python tools/make_image.py   # one file to write at address 0 (what the install page uses)
+pio run                                   # build every board
+pio run -e es3c28p -t upload              # build and write the 2.8" board
+pio run -e crowpanel35 -t upload          # build and write the 3.5" board
+pio run -e crowpanel35 -t upload --upload-port COM13   # when several are plugged in
+python tools/make_image.py                # one file to write at address 0 (PIO_ENV picks the board)
 ```
 
 `python tools/make_tokens.py` rebuilds the token list (`data/tokens.tsv`) from Scryfall.
 
-`pio run -e uidebug` adds serial commands for simulated taps and screenshots, and `pio run -e gametest -t upload` runs the rule checks on a board and prints the result over serial.
+`pio run -e uidebug` (or `uidebug-crowpanel35`) adds serial commands for simulated taps and screenshots, and `pio run -e gametest -t upload` runs the rule checks on a board and prints the result over serial.
 
 ## Publishing the install page (maintainers)
 

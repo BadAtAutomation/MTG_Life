@@ -1,12 +1,11 @@
 #pragma once
-// Battery level. From the board's schematic: the cell goes through two equal
-// 200K resistors to IO9, so the pin reads half the battery voltage. Nothing
-// tells the processor whether the battery is charging.
+// Battery level. Where a board can measure it, the cell goes through two equal
+// resistors to a pin (see the board's header), so the pin reads half the battery
+// voltage. Nothing tells the processor whether the battery is charging.
 #include <stdint.h>
 
 namespace battery {
 
-constexpr int PIN = 9;
 constexpr int DIVIDER = 2;
 
 // Readings outside this range can't be a working single-cell lithium battery.
@@ -37,12 +36,15 @@ inline int percent(int millivolts) {
 #ifdef ARDUINO
 #include <Arduino.h>
 
+#include "board.h"
+
 namespace battery {
 
 // The average of several readings, in millivolts at the battery.
 inline int readMillivolts() {
+    if (board::BATTERY_PIN < 0) return 0;  // reads as "no battery"
     uint32_t total = 0;
-    for (int i = 0; i < 16; i++) total += analogReadMilliVolts(PIN);
+    for (int i = 0; i < 16; i++) total += analogReadMilliVolts(board::BATTERY_PIN);
     return total / 16 * DIVIDER;
 }
 

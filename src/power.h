@@ -1,5 +1,5 @@
 #pragma once
-// Power off and wake up. "Off" is the ESP32-S3's deep sleep: nearly everything
+// Power off and wake up. "Off" is the ESP32's deep sleep: nearly everything
 // stops, the touch controller stays awake, and a triple tap restarts the board.
 //
 // Any touch wakes the chip. A wake stub, which runs before the slow part of
@@ -13,15 +13,10 @@
 #include <soc/rtc_io_reg.h>
 #include <soc/soc.h>
 
+#include "board.h"
 #include "tapwake.h"
 
 namespace power {
-
-// Pins from the LCDWIKI ES3C28P pinout.
-constexpr gpio_num_t PIN_AMP_OFF = GPIO_NUM_1;  // speaker amplifier, high = off
-constexpr gpio_num_t PIN_TOUCH_INT = GPIO_NUM_17;  // low while touched
-constexpr gpio_num_t PIN_TOUCH_RESET = GPIO_NUM_18;
-constexpr gpio_num_t PIN_BACKLIGHT = GPIO_NUM_45;
 
 // Kept through deep sleep. Include this header from one source file only.
 RTC_DATA_ATTR static int wakeTaps = 0;       // taps counted at the last wake-up
@@ -39,9 +34,8 @@ static void RTC_IRAM_ATTR countTaps() {
     tapwake::Result result = tapwake::Counting;
     while (result == tapwake::Counting) {
         esp_rom_delay_us(1000);
-        // On the ESP32-S3, RTC pin numbers match GPIO numbers.
         const bool touched =
-            !((REG_GET_FIELD(RTC_GPIO_IN_REG, RTC_GPIO_IN_NEXT) >> PIN_TOUCH_INT) & 1);
+            !((REG_GET_FIELD(RTC_GPIO_IN_REG, RTC_GPIO_IN_NEXT) >> board::TOUCH_INT_RTC) & 1);
         result = tapwake::step(counter, touched);
     }
     wakeTaps = counter.taps;
@@ -51,32 +45,41 @@ static void RTC_IRAM_ATTR countTaps() {
 }
 
 inline void drive(gpio_num_t pin, int level) {
+    if (pin == GPIO_NUM_NC) return;  // the board has no such pin
     gpio_reset_pin(pin);  // also disconnects it from the PWM that drives the backlight
     gpio_set_direction(pin, GPIO_MODE_OUTPUT);
     gpio_set_level(pin, level);
 }
 
+inline void hold(gpio_num_t pin, bool on) {
+    if (pin == GPIO_NUM_NC) return;
+    if (on) gpio_hold_en(pin);
+    else gpio_hold_dis(pin);
+}
+
 // True when no finger is on the screen, so sleeping won't wake straight away.
 inline bool touchIdle() {
-    pinMode(PIN_TOUCH_INT, INPUT_PULLUP);
-    return digitalRead(PIN_TOUCH_INT) == HIGH;
+    pinMode(board::PIN_TOUCH_INT, board::TOUCH_INT_PULLUP ? INPUT_PULLUP : INPUT);
+    return digitalRead(board::PIN_TOUCH_INT) == HIGH;
 }
 
 // Does not return. The screen must already be asleep and the radios stopped.
 // `timerSeconds` also wakes the board after that long, for testing.
 [[noreturn]] inline void deepSleep(uint32_t timerSeconds = 0) {
-    drive(PIN_BACKLIGHT, 0);
-    drive(PIN_AMP_OFF, 1);
-    drive(PIN_TOUCH_RESET, 1);  // keeps the touch controller running
-    gpio_hold_en(PIN_BACKLIGHT);
-    gpio_hold_en(PIN_AMP_OFF);
-    gpio_hold_en(PIN_TOUCH_RESET);
+    drive(board::PIN_BACKLIGHT, 0);
+    drive(board::PIN_AMP_OFF, 1);
+    drive(board::PIN_TOUCH_RESET, 1);  // keeps the touch controller running
+    hold(board::PIN_BACKLIGHT, true);
+    hold(board::PIN_AMP_OFF, true);
+    hold(board::PIN_TOUCH_RESET, true);
     gpio_deep_sleep_hold_en();
 
     esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);  // for the pull-up
-    rtc_gpio_pullup_en(PIN_TOUCH_INT);
-    rtc_gpio_pulldown_dis(PIN_TOUCH_INT);
-    esp_sleep_enable_ext0_wakeup(PIN_TOUCH_INT, 0);
+    if (board::TOUCH_INT_PULLUP) {
+        rtc_gpio_pullup_en(board::PIN_TOUCH_INT);
+        rtc_gpio_pulldown_dis(board::PIN_TOUCH_INT);
+    }
+    esp_sleep_enable_ext0_wakeup(board::PIN_TOUCH_INT, 0);
     if (timerSeconds) esp_sleep_enable_timer_wakeup(1000000ULL * timerSeconds);
     esp_set_deep_sleep_wake_stub(&countTaps);
     esp_deep_sleep_start();
@@ -90,16 +93,16 @@ inline bool wake() {
     if (byTouch && !wakeAccepted) {
         // Sleeping with a finger still down would wake it again at once. The
         // pins are still held, so the screen stays dark meanwhile.
-        rtc_gpio_deinit(PIN_TOUCH_INT);
+        rtc_gpio_deinit(board::PIN_TOUCH_INT);
         for (int i = 0; i < 3000 && !touchIdle(); i++) delay(10);
         deepSleep();
     }
     gpio_deep_sleep_hold_dis();
-    gpio_hold_dis(PIN_AMP_OFF);
-    gpio_hold_dis(PIN_TOUCH_RESET);
-    gpio_hold_dis(PIN_BACKLIGHT);
-    rtc_gpio_deinit(PIN_TOUCH_INT);
-    drive(PIN_AMP_OFF, 1);  // nothing plays sound yet
+    hold(board::PIN_AMP_OFF, false);
+    hold(board::PIN_TOUCH_RESET, false);
+    hold(board::PIN_BACKLIGHT, false);
+    rtc_gpio_deinit(board::PIN_TOUCH_INT);
+    drive(board::PIN_AMP_OFF, 1);  // nothing plays sound yet
     return byTouch;
 }
 

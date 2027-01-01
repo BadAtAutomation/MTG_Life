@@ -2,7 +2,7 @@
 // No text is drawn, so nothing stays in one place on the screen.
 #include <Arduino.h>
 
-#include "../src/display.h"
+#include "../src/board.h"
 
 static Display lcd;
 

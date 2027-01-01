@@ -7,6 +7,7 @@
 #include <WiFiClientSecure.h>
 #include <Updater_Signing.h>
 
+#include "board.h"
 #include "update_key.h"
 
 namespace ota {
@@ -18,7 +19,7 @@ const char* const LATEST_URL = "https://api.github.com/repos/BadAtAutomation/MTG
 #ifdef OTA_DRY_RUN
 const char* const ASSET = "mtg-life.bin";  // a test: download an old release, never switch to it
 #else
-const char* const ASSET = "mtg-life-app.bin";
+const char* const ASSET = BOARD_UPDATE_FILE;  // each board has its own
 #endif
 
 volatile bool working = false;

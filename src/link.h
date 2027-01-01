@@ -146,6 +146,10 @@ private:
     uint32_t _nextStatusMs = 0;
     void refreshStatus(uint32_t now);
     void rememberGateway(const char* name, const char* ssid);
+    // Passing on to joined boards which network the gateway gave.
+    void tellGateway(uint32_t now);
+    void hearGateway(const Event& e);
+    uint32_t _nextTellMs = 0;
     // Sharing the host's Wi-Fi with a board that has none.
     void askForWifi();
     void offerShare(const Peer& peer, const uint8_t* pub);

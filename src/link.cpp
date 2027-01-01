@@ -382,6 +382,8 @@ void Link::hostTick(uint32_t now) {
         advertise(open);
     }
 
+    tellGateway(now);
+
     // Send on every change, and repeat now and then in case a packet was lost.
     uint8_t data[wire::STATE_SIZE];
     wire::encodeState(data, _tracker.shared());
@@ -391,6 +393,34 @@ void Link::hostTick(uint32_t now) {
     for (const Peer& peer : _peers) {
         if (peer.used && peer.accepted) sendState(peer, data);
     }
+}
+
+// A board that joined may have this network from somewhere other than the gateway
+// (shared from here, or typed in), and can't tell that it is the gateway's.
+void Link::tellGateway(uint32_t now) {
+    if (!_status.gateway[0] || static_cast<int32_t>(now - _nextTellMs) < 0) return;
+    _nextTellMs = now + 5000;
+    const size_t ssid = strlen(_gwSsid), name = strlen(_gwName);
+    uint8_t message[2 + sizeof(_gwSsid) + sizeof(_gwName)];
+    message[0] = wire::GATEWAY;
+    message[1] = static_cast<uint8_t>(ssid);
+    memcpy(message + 2, _gwSsid, ssid);
+    memcpy(message + 2 + ssid, _gwName, name);
+    for (const Peer& peer : _peers) {
+        if (peer.used && peer.accepted) send(peer.conn, message, 2 + ssid + name);
+    }
+}
+
+// Remembered only if this board is on that same network.
+void Link::hearGateway(const Event& e) {
+    if (e.size < 2 || !wifiUp()) return;
+    const size_t length = e.data[1];
+    char ssid[sizeof(_gwSsid)] = "", name[sizeof(_gwName)] = "";
+    if (length >= sizeof(ssid) || 2 + length > e.size) return;
+    memcpy(ssid, e.data + 2, length);
+    memcpy(name, e.data + 2 + length, std::min<size_t>(e.size - 2 - length, sizeof(name) - 1));
+    if (_home->homeName() != ssid) return;
+    if (strcmp(ssid, _gwSsid) || strcmp(name, _gwName)) rememberGateway(name, ssid);
 }
 
 // ---------------------------------------------------------------- sharing Wi-Fi
@@ -524,6 +554,11 @@ void Link::clientEvent(const Event& e) {
     } else if (e.type == Event::Notified && e.size) {
         if (e.data[0] == wire::WIFI_LOGIN) {
             receiveShare(e);
+            return;
+        }
+        if (e.data[0] == wire::GATEWAY) {
+            _lastHeardMs = millis();
+            hearGateway(e);
             return;
         }
         if (e.data[0] == wire::DENIED) {

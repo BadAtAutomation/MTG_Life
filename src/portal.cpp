@@ -12,6 +12,8 @@
 #include <esp_wifi.h>
 #include <sys/time.h>
 
+#include "board.h"
+
 // web/index.html, built into the firmware (see platformio.ini).
 extern const char INDEX_HTML[] asm("_binary_web_index_html_start");
 
@@ -29,7 +31,7 @@ button{background:#2a6df4;border:0;font-weight:600}progress{width:100%;height:18
 #msg{margin-top:12px;min-height:3em}small{color:#9aa}a{color:#8ab4ff}
 </style></head><body>
 <h1>Update firmware</h1>
-<p>Pick the update file (<b>mtg-life-app.bin</b>) from the project's releases page, then send it.
+<p>Pick the update file (<b>)HTML" BOARD_UPDATE_FILE R"HTML(</b>) from the project's releases page, then send it.
 The board restarts by itself afterwards.</p>
 <input id="file" type="file" accept=".bin">
 <button id="go">Send the update</button>

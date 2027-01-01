@@ -3,6 +3,10 @@
   "new_install_prompt_erase": true,
   "builds": [
     {
+      "chipFamily": "ESP32",
+      "parts": [{ "path": "firmware/mtg-life-crowpanel35.bin", "offset": 0 }]
+    },
+    {
       "chipFamily": "ESP32-S3",
       "parts": [{ "path": "firmware/mtg-life.bin", "offset": 0 }]
     }

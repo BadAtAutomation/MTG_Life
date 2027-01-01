@@ -1,5 +1,33 @@
 #pragma once
+// LCDWIKI ES3C28P: ESP32-S3, 2.8" 240x320 ILI9341V, FT6336 capacitive touch.
+#include <Arduino.h>
 #include <LovyanGFX.hpp>
+#include <driver/gpio.h>
+
+// The file in a release that holds this board's program, for updates over Wi-Fi.
+// Boards already in use ask for this name, so it must not change.
+#define BOARD_UPDATE_FILE "mtg-life-app.bin"
+
+namespace board {
+
+// Pins from the LCDWIKI ES3C28P pinout.
+constexpr gpio_num_t PIN_AMP_OFF = GPIO_NUM_1;  // speaker amplifier, high = off
+constexpr gpio_num_t PIN_TOUCH_INT = GPIO_NUM_17;  // low while touched
+constexpr gpio_num_t PIN_TOUCH_RESET = GPIO_NUM_18;
+constexpr gpio_num_t PIN_BACKLIGHT = GPIO_NUM_45;
+constexpr bool TOUCH_INT_PULLUP = true;  // the chip provides the pull-up
+// The interrupt pin's number among the low-power pins; on the S3 it is the same.
+constexpr int TOUCH_INT_RTC = 17;
+
+// The cell goes through two equal 200K resistors to IO9 (from the schematic).
+constexpr int BATTERY_PIN = 9;
+
+constexpr bool CALIBRATE_TOUCH = false;  // capacitive: no calibration needed
+
+// A computer is connected. A plain charger can't be detected.
+inline bool onUsb() { return HWCDC::isPlugged(); }
+
+}  // namespace board
 
 // 2.8" 240x320 ILI9341V IPS panel. Pinout from LCDWIKI ES3C28P.
 class Display : public lgfx::LGFX_Device {

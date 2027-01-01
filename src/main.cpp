@@ -1,17 +1,19 @@
 // MTG Commander life tracker.
 #include <Arduino.h>
+#include <Preferences.h>
 #include <esp_ota_ops.h>
 
 #include <time.h>
 
 #include "battery.h"
 #include "decks.h"
-#include "display.h"
+#include "board.h"
 #include "library.h"
 #include "link.h"
 #include "ota.h"
 #include "portal.h"
 #include "power.h"
+#include "screen.h"
 #include "storage.h"
 #include <WiFi.h>
 #include "tokencard.h"
@@ -68,7 +70,7 @@ static uint32_t testWakeSeconds = 0;  // also wake from the next power off by ti
 
 static void show() {
     tracker.draw();
-    frame.pushSprite(0, 0);
+    screen::present(lcd, frame);
 }
 
 static void wake() {
@@ -144,6 +146,7 @@ static void processTouch(bool touched, int x, int y) {
 static void handleTouch() {
     int32_t x = 0, y = 0;
     bool touched = lcd.getTouch(&x, &y);
+    if (touched) screen::toUi(lcd, x, y);
     if (ignoreTouch) {
         if (!touched) ignoreTouch = false;
         touched = false;
@@ -172,7 +175,7 @@ static void updateBattery() {
     batteryMillivolts = !batteryMillivolts || jumped ? reading
                                                      : (batteryMillivolts * 7 + reading) / 8;
     // "USB" means a computer is connected; a plain charger can't be detected.
-    if (tracker.setBattery(battery::percent(batteryMillivolts), HWCDC::isPlugged())) show();
+    if (tracker.setBattery(battery::percent(batteryMillivolts), board::onUsb())) show();
 }
 
 #ifdef UI_DEBUG
@@ -441,11 +444,42 @@ static void powerOff() {
 #endif
 }
 
+// Resistive touch has to be matched to the screen once, by tapping marks in the corners.
+// The result is kept. Holding the screen while the board starts does it again.
+static void setUpTouch() {
+    Preferences prefs;
+    prefs.begin("touch", false);
+    uint16_t data[8] = {};
+    bool known = prefs.getBytes("cal", data, sizeof(data)) == sizeof(data);
+    lcd.setBrightness(200);
+    if (known) {
+        lcd.setTouchCalibrate(data);
+        int32_t x, y;
+        const uint32_t start = millis();
+        while (!ignoreTouch && millis() - start < 2000 && lcd.getTouch(&x, &y)) delay(20);
+        if (!ignoreTouch && millis() - start >= 2000) known = false;
+    }
+    if (!known) {
+        lcd.fillScreen(TFT_BLACK);
+        lcd.setTextDatum(lgfx::middle_center);
+        lcd.setFont(&fonts::FreeSans12pt7b);
+        lcd.setTextColor(TFT_WHITE);
+        lcd.drawString("Touch the tip of each arrow", lcd.width() / 2, lcd.height() / 2);
+        int32_t x, y;
+        while (lcd.getTouch(&x, &y)) delay(20);  // a held finger must lift first
+        lcd.calibrateTouch(data, TFT_YELLOW, TFT_BLACK, 24);
+        prefs.putBytes("cal", data, sizeof(data));
+        lcd.fillScreen(TFT_BLACK);
+    }
+    prefs.end();
+}
+
 void setup() {
     ignoreTouch = power::wake();
     Serial.begin(115200);
     lcd.init();
-    lcd.setRotation(1);  // landscape, 320x240
+    lcd.setRotation(1);  // landscape
+    if (board::CALIBRATE_TOUCH) setUpTouch();
     lcd.setBrightness(0);  // until the first screen is drawn
     store.begin();
     tracker.setConfig(store.loadSettings());

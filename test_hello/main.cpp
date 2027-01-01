@@ -1,6 +1,6 @@
 #include <Arduino.h>
 
-#include "../src/display.h"
+#include "../src/board.h"
 
 static Display lcd;
 
