@@ -611,16 +611,6 @@ void Link::clientTick(uint32_t now) {
 
 // ---------------------------------------------------------------- Wi-Fi
 
-// Mesh routers forget where a quiet board is and then drop packets meant for it. A little
-// traffic to the router now and then keeps the way open.
-static void keepPathOpen() {
-    static WiFiUDP udp;
-    if (udp.beginPacket(WiFi.gatewayIP(), 9)) {
-        udp.write(static_cast<uint8_t>(0));
-        udp.endPacket();
-    }
-}
-
 bool Link::writeFrame(WiFiClient& c, const uint8_t* data, size_t size) {
     if (c.fd() < 0 || size > wire::STATE_SIZE) return false;
     uint8_t frame[wire::STATE_SIZE + 1];
@@ -685,7 +675,6 @@ void Link::wifiHostTick(uint32_t now) {
     if (static_cast<int32_t>(now - _nextMdnsMs) >= 0 || open != _openAdvertised) {
         _nextMdnsMs = now + MDNS_EVERY_MS;
         esp_wifi_set_ps(WIFI_PS_NONE);  // a dozing radio answers other boards late
-        keepPathOpen();
         // Setting a detail tells whether the service is there: it is lost whenever the
         // Wi-Fi code restarts the name service, and then it is added again.
         char id[8];
@@ -778,7 +767,6 @@ void Link::wifiClientTick(uint32_t now) {
     if (_discover && now - awakeMs > 3000) {
         awakeMs = now;
         esp_wifi_set_ps(WIFI_PS_NONE);
-        keepPathOpen();
     }
     if (!_viaWifi) return;
     // Tell the host this board is still here.

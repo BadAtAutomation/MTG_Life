@@ -29,6 +29,9 @@
   .panel.out .inner { background: #303030; }
   .area { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
   .life { font-size: min(48cqh, 36cqw); font-weight: 700; line-height: 1; }
+  /* The running change from recent taps, as the board shows it: mostly white over the panel colour. */
+  .ghost { position: absolute; top: calc(50% + min(22cqh, 17cqw)); width: 100%; text-align: center;
+    font-size: min(16cqh, 12cqw); font-weight: 700; line-height: 1; color: rgba(255,255,255,.67); pointer-events: none; }
   .sign { position: absolute; top: 50%; transform: translateY(-50%); font-size: min(22cqh, 14cqw); color: #ddd; }
   .minus { left: 5%; } .plus { right: 5%; }
   .outtag { position: absolute; bottom: 4px; width: 100%; text-align: center; color: #ff8080; font-size: 14px; font-weight: 700; }
@@ -189,7 +192,7 @@ const prefs = {
 let state = null;
 let shownJson = '';
 let view = prefs.get('view', 'table');   // 'table' or a player index
-let rotateTop = prefs.get('rotate', '1') === '1';
+let rotateTop = prefs.get('rotate', '0') === '1';
 let selected = null;                      // player on the details screen
 let selectedFlip = false;
 let confirmPartner = false;
@@ -304,12 +307,13 @@ function buildBoard() {
       el('div', 'sign minus', area).textContent = '−';
       const life = el('div', 'life', area);
       el('div', 'sign plus', area).textContent = '+';
+      const ghost = el('div', 'ghost', area);
       const deck = el('div', 'deckname', area);
       const out = el('div', 'outtag', area);
       const bar = el('div', 'bar', inner);
       el('div', 'chev', bar);
       const summary = el('div', '', bar);
-      panels[i] = { panel, area, bar, life, deck, out, summary };
+      panels[i] = { panel, area, bar, life, ghost, deck, out, summary };
       attachGestures(i, flip);
     }
   });
@@ -393,6 +397,39 @@ function summaryText(p) {
   return parts.join('  ');
 }
 
+// Adds up how much each life total moved, so a run of taps shows one number, whoever made
+// them. It fades after the same time as on the board.
+const GHOST_MS = 2500;
+const ghosts = [];  // by player: { delta, until, timer }
+let seenLives = null, seenGame = '';
+function noteLifeChanges() {
+  const game = state.id + ':' + state.players.length;
+  if (game !== seenGame) {
+    ghosts.forEach(g => g && clearTimeout(g.timer));
+    ghosts.length = 0;
+    seenLives = null;
+    seenGame = game;
+  }
+  if (seenLives) {
+    state.players.forEach((p, i) => {
+      const change = p.life - seenLives[i];
+      if (!change) return;
+      const old = ghosts[i];
+      if (old) clearTimeout(old.timer);
+      const delta = (old && Date.now() < old.until ? old.delta : 0) + change;
+      ghosts[i] = { delta, until: Date.now() + GHOST_MS, timer: setTimeout(() => showGhost(i), GHOST_MS) };
+      showGhost(i);
+    });
+  }
+  seenLives = state.players.map(p => p.life);
+}
+function showGhost(i) {
+  const ui = panels[i], g = ghosts[i];
+  if (!ui) return;
+  const live = g && g.delta && Date.now() < g.until;
+  ui.ghost.textContent = live ? (g.delta > 0 ? '+' : '') + g.delta : '';
+}
+
 function renderBoard() {
   const count = state.players.length;
   if (view !== 'table' && Number(view) >= count) view = 'table';
@@ -411,11 +448,13 @@ function renderBoard() {
     }
     select.value = view;
   }
+  noteLifeChanges();
   state.players.forEach((p, i) => {
     const ui = panels[i];
     if (!ui) return;
     ui.panel.classList.toggle('out', !!p.out);
     ui.life.textContent = p.life;
+    showGhost(i);
     const winner = state.finished && state.winner === i;
     const myTurn = state.turn === i && !state.finished;
     ui.panel.classList.toggle('turn', myTurn);

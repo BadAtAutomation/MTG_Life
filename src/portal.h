@@ -96,6 +96,8 @@ private:
     bool _scanning = false;  // the user asked for the list
     bool _seeking = false;   // looking for a remembered network in range
     uint32_t _nextSeekMs = 0;
+    uint32_t _pathMs = 0;  // last traffic to the router
+    void keepReachable();
     int _rotate = 0;
     uint32_t _tryStartMs = 0;
     uint32_t _revision = 1;

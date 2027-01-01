@@ -35,13 +35,13 @@ To go back later: `esptool.py -p <PORT> write_flash 0x0 original.bin`
 | Board | Chip and screen | Build name |
 | --- | --- | --- |
 | ES3C28P | ESP32-S3, 16 MB flash, 2.8" 320x240, capacitive touch | `es3c28p` |
-| Elecrow CrowPanel 3.5" (DIS05035H) V2.2 | ESP32-WROVER-B, 8 MB flash, 3.5" 480x320, resistive touch | `crowpanel35` |
+| Elecrow CrowPanel 3.5" (DIS05035H) V2.2 | ESP32-WROVER-B, 8 MB flash, 3.5" 480x320, resistive touch, **no battery percentage** | `crowpanel35` |
 
 Both run the same code; each has a settings file in [src/boards/](src/boards/). On the CrowPanel:
 
 - The interface is enlarged to 427x320, with a narrow black bar at each side.
 - The first start asks you to tap four arrows to set up the touch screen. Hold the screen while it starts to do that again.
-- There is no battery percentage, because the board does not connect the battery to the processor.
+- **No battery percentage.** The board has no battery sensing: nothing connects the battery to the processor. A battery still powers the board and charges over USB, but there is no gauge or low battery warning, so you won't know it is about to run out.
 - V2.0 and older wire the touch chip differently and need the pins in `src/boards/crowpanel35.h` changed.
 
 ### Boards that should work

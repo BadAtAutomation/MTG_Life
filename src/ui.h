@@ -351,6 +351,8 @@ private:
     int _webUpdatePercent = -1;  // a file from a phone is arriving
     bool _showList = false;       // Wi-Fi screen: list of networks, not the status
     bool _confirmForget = false;
+    // Phones screen: show the hotspot's codes although home Wi-Fi is there to use.
+    bool _phonesHotspot = false;
     bool _typingName = false;     // keyboard: the network name, not its password
     String _typed, _chosen, _keyTitle;       // text so far; the network being set up
     int _keyPage = 0;             // 0 abc, 1 ABC, 2 numbers, 3 symbols

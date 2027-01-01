@@ -8,6 +8,7 @@
 #include <ESPmDNS.h>
 #include <Update.h>
 #include <WiFi.h>
+#include <WiFiUdp.h>
 #include <esp_random.h>
 #include <esp_wifi.h>
 #include <sys/time.h>
@@ -163,6 +164,7 @@ bool Portal::handle() {
     _dns.processNextRequest();
     _server.handleClient();
     pollHome();
+    keepReachable();
     if (_restartAtMs && static_cast<int32_t>(millis() - _restartAtMs) >= 0) {
         if (_beforeRestart) _beforeRestart();
         ESP.restart();
@@ -256,6 +258,18 @@ void Portal::connectTo(int saved) {
     _tryStartMs = millis();
 }
 
+// Mesh routers forget where a quiet board is and then drop packets meant for it, so the
+// page stops opening. A little traffic to the router now and then keeps the way open.
+void Portal::keepReachable() {
+    if (_uplink != Uplink::Connected || millis() - _pathMs < 3000) return;
+    _pathMs = millis();
+    static WiFiUDP udp;
+    if (udp.beginPacket(WiFi.gatewayIP(), 9)) {
+        udp.write(static_cast<uint8_t>(0));
+        udp.endPacket();
+    }
+}
+
 // Watches the connection. Runs every loop, so it stays cheap.
 void Portal::pollHome() {
     if (_seeking) {
@@ -302,6 +316,7 @@ void Portal::pollHome() {
         }
         _try = _tryPassword = "";
         _failed = false;
+        WiFi.setSleep(false);  // a dozing radio misses or delays requests
         startMdns();
         _revision++;
     } else if (!up && _uplink == Uplink::Connected) {

@@ -20,6 +20,8 @@ const Tracker::Rect TURN_BUTTON{126, 4, 58, 31};
 const Tracker::Rect DECK_BUTTON{187, 4, 58, 31};
 const Tracker::Rect DONE_BUTTON{248, 4, 69, 31};
 const Tracker::Rect WIFI_BUTTON{176, 188, 138, 36};  // on the phones screen
+// ...and the two ways a phone can connect, one of which is picked.
+const Tracker::Rect SAME_WIFI_BUTTON{176, 36, 138, 28}, BOARD_WIFI_BUTTON{176, 68, 138, 28};
 
 // Screen <-> player coordinates for something rotated to face the top edge.
 void flipPoint(int w, int h, int& x, int& y) {
@@ -121,6 +123,10 @@ void Tracker::tap(int x, int y) {
                 _confirmForget = false;
                 _netSeen = _net->revision();
                 _screen = Screen::Wifi;
+            } else if (!_config.lowPower() && _ssid.length() &&
+                       (SAME_WIFI_BUTTON.contains(x, y) || BOARD_WIFI_BUTTON.contains(x, y))) {
+                // The home Wi-Fi button does nothing until there is home Wi-Fi.
+                _phonesHotspot = BOARD_WIFI_BUTTON.contains(x, y);
             } else {
                 leaveSideScreen();
             }
@@ -505,7 +511,7 @@ bool Tracker::tick(uint32_t nowMs) {
         }
     }
     if (faded && _screen == Screen::Board) return true;
-    if (_net && _screen == Screen::Wifi && _net->revision() != _netSeen) {
+    if (_net && (_screen == Screen::Wifi || _screen == Screen::Phones) && _net->revision() != _netSeen) {
         _netSeen = _net->revision();
         return true;
     }
@@ -1060,6 +1066,7 @@ void Tracker::button(LovyanGFX& g, const Rect& r, const char* label, uint32_t co
 }
 
 void Tracker::draw() {
+    if (_screen != Screen::Phones) _phonesHotspot = false;  // it opens on home Wi-Fi again
     _frame.fillScreen(BLACK);
     _frame.setTextDatum(lgfx::middle_center);
     _frame.setTextSize(1);
@@ -1649,14 +1656,22 @@ void Tracker::drawPhones() {
         _frame.drawString("Wi-Fi could not start", SCREEN_W / 2, SCREEN_H / 2);
         return;
     }
-    // Scanning this joins the network; a white border helps cameras read it.
-    const String join =
-        "WIFI:T:WPA;S:" + wifiEscape(_ssid) + ";P:" + wifiEscape(_password) + ";;";
+    // On home Wi-Fi a phone on that network only needs the address; the other way is to
+    // join the board's own hotspot.
+    const bool online = _net && _net->homeState() == HomeNetwork::Connected;
+    const bool home = online && !_phonesHotspot;
+    // Scanning this opens the page, or joins the hotspot; a white border helps cameras.
+    const String code = home ? "http://" + _net->homeAddress()
+                             : "WIFI:T:WPA;S:" + wifiEscape(_ssid) + ";P:" + wifiEscape(_password) + ";;";
     _frame.fillRect(6, 38, 164, 164, WHITE);
-    _frame.qrcode(join.c_str(), 14, 46, 148, 4);
+    _frame.qrcode(code.c_str(), 14, 46, 148, 4);
 
     _frame.setFont(&fonts::FreeSansBold12pt7b);
     _frame.drawString("CONNECT PHONES", SCREEN_W / 2, 18);
+
+    _frame.setFont(&fonts::FreeSansBold9pt7b);
+    button(_frame, SAME_WIFI_BUTTON, "SAME WI-FI", home ? 0x1F4E8Cu : GREY);
+    button(_frame, BOARD_WIFI_BUTTON, "BOARD WI-FI", home ? GREY : 0x1F4E8Cu);
 
     const int cx = 245;
     const auto line = [&](const String& text, int y, const lgfx::IFont* font, uint32_t color) {
@@ -1664,12 +1679,20 @@ void Tracker::drawPhones() {
         _frame.setTextColor(color);
         _frame.drawString(text, cx, y);
     };
-    line("1. Scan, or join", 52, &fonts::Font2, YELLOW);
-    line(_ssid, 72, &fonts::FreeSansBold9pt7b, WHITE);
-    line("Password", 97, &fonts::Font2, WHITE);
-    line(_password, 117, &fonts::FreeSansBold12pt7b, WHITE);
-    line("2. Open in browser", 152, &fonts::Font2, YELLOW);
-    line(_url, 174, &fonts::FreeSansBold9pt7b, WHITE);
+    if (home) {
+        line("Scan, or browse to", 118, &fonts::Font2, YELLOW);
+        line(_net->homeAddress(), 140, &fonts::FreeSansBold9pt7b, WHITE);
+        line("on the Wi-Fi", 163, &fonts::Font2, 0xA0A0A0u);
+        String name = _net->homeName();
+        while (name.length() > 3 && _frame.textWidth(name) > 140) name.remove(name.length() - 1);
+        line(name, 178, &fonts::Font2, 0xA0A0A0u);
+    } else {
+        line("Scan, or join", 106, &fonts::Font2, YELLOW);
+        line(_ssid, 123, &fonts::FreeSansBold9pt7b, WHITE);
+        line("password", 141, &fonts::Font2, 0xA0A0A0u);
+        line(_password, 158, &fonts::FreeSansBold9pt7b, WHITE);
+        line("then " + _url.substring(7), 177, &fonts::Font2, YELLOW);
+    }
     if (_net) {
         _frame.setFont(&fonts::FreeSansBold9pt7b);
         button(_frame, WIFI_BUTTON, "HOME WI-FI", 0x1F4E8Cu);

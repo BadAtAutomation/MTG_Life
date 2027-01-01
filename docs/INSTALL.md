@@ -4,7 +4,7 @@ This puts the tracker software ("firmware") on your board. You don't need to ins
 
 ## What you need
 
-- A supported board: the **ES3C28P** (ESP32-S3 with a 2.8" touchscreen) or the **Elecrow CrowPanel 3.5" V2.2**. See the [README](../README.md#boards-that-should-work) for links to compatible boards.
+- A supported board: the **ES3C28P** (ESP32-S3 with a 2.8" touchscreen) or the **Elecrow CrowPanel 3.5" V2.2**. The CrowPanel has no battery sensing: a battery powers it and charges over USB, but the screen shows no percentage and gives no low battery warning. See the [README](../README.md#boards-that-should-work) for links to compatible boards.
 - A **USB cable that carries data**. Some cables only charge; if the computer doesn't see the board, try another cable.
 - A computer with **Google Chrome or Microsoft Edge**. Firefox and Safari can't do this.
 
