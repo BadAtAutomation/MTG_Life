@@ -14,7 +14,11 @@ namespace board {
 constexpr gpio_num_t PIN_AMP_OFF = GPIO_NUM_NC;  // the amplifier is always on
 constexpr gpio_num_t PIN_TOUCH_INT = GPIO_NUM_36;  // low while touched
 constexpr gpio_num_t PIN_TOUCH_RESET = GPIO_NUM_NC;
+constexpr gpio_num_t PIN_BOOT_BUTTON = GPIO_NUM_0;  // low while pressed
 constexpr gpio_num_t PIN_BACKLIGHT = GPIO_NUM_27;
+// Held high while asleep. Left low, the touch chip stays selected, and stray signals
+// can switch off the interrupt that the taps to wake the board arrive on.
+constexpr gpio_num_t PIN_TOUCH_SELECT = GPIO_NUM_12;
 constexpr bool TOUCH_INT_PULLUP = false;  // input only pin; the board has a resistor
 constexpr int TOUCH_INT_RTC = 0;          // GPIO36 is RTC_GPIO0
 

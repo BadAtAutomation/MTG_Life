@@ -1095,7 +1095,9 @@ void Tracker::draw() {
             _frame.drawString("POWERING OFF", SCREEN_W / 2, 90);
             _frame.setFont(&fonts::FreeSans9pt7b);
             _frame.drawString("Your game is saved.", SCREEN_W / 2, 132);
-            _frame.drawString("Triple-tap the screen to turn it on.", SCREEN_W / 2, 158);
+            _frame.drawString(_config.wakeByButton() ? "Press the BOOT button to turn it on."
+                                                     : "Triple-tap the screen to turn it on.",
+                              SCREEN_W / 2, 158);
             break;
     }
     if (hasTopBar()) drawTopBar();

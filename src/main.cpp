@@ -397,7 +397,7 @@ static void handleSerial() {
 }
 #endif
 
-// Saves everything and goes into deep sleep. A triple tap restarts the board.
+// Saves everything and goes into deep sleep.
 // Saves everything, ready for the board to restart with a new program.
 static void saveBeforeRestart() {
     store.saveSettings(tracker.config());
@@ -430,9 +430,9 @@ static void powerOff() {
     Serial.println("SLEEPING");
     Serial.flush();
     delay(100);
-    power::deepSleep(testWakeSeconds);
+    power::deepSleep(tracker.config().wakeByButton(), testWakeSeconds);
 #else
-    power::deepSleep();
+    power::deepSleep(tracker.config().wakeByButton());
 #endif
 }
 

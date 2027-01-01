@@ -6,7 +6,7 @@
 
 namespace settings {
 
-enum Item { Brightness, DimAfter, DimTo, AutoOff, LowPower, TurnTimer, ITEM_COUNT };
+enum Item { Brightness, DimAfter, DimTo, AutoOff, LowPower, TurnTimer, TurnOn, ITEM_COUNT };
 
 constexpr int CHOICES = 5;  // most choices any setting has
 
@@ -29,6 +29,7 @@ inline const Option& option(int item) {
         {"LOW POWER MODE", 2, 0, {"OFF", "ON"}, {0, 1}},
         {"TURN TIMER", 5, 0, {"OFF", "1 MIN", "2 MIN", "3 MIN", "5 MIN"},
          {0, 60000, 120000, 180000, 300000}},
+        {"TURN ON WITH", 2, 0, {"3 TAPS", "BOOT BUTTON"}, {0, 1}},
     };
     return OPTIONS[item >= 0 && item < ITEM_COUNT ? item : 0];
 }
@@ -58,6 +59,9 @@ struct Settings {
     uint32_t turnLimitMs() const { return value(TurnTimer); }
 
     bool lowPower() const { return value(LowPower) != 0; }
+
+    // Off, the screen ignores touches and only the BOOT button turns the board on.
+    bool wakeByButton() const { return value(TurnOn) != 0; }
 
     // What the screen actually uses.
     uint32_t brightness() const {
